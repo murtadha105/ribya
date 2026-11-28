@@ -134,6 +134,13 @@ input{font:inherit;color:inherit}
 .empty p{margin:6px 0 0}
 .status{font-size:.8rem;color:var(--muted);text-align:center}
 
+.owed-row{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+.owed-row:first-of-type{border-top:0}
+.mini{border:0;background:var(--mint);color:var(--on-accent);border-radius:12px;padding:9px 14px;font-weight:700;white-space:nowrap}
+.tog{display:flex;align-items:center;gap:10px;margin-top:14px;background:var(--bg);border-radius:16px;padding:12px 14px;font-weight:500}
+.tog input{width:22px;height:22px;accent-color:var(--grape);flex:none}
+.card.owed{border:2px solid var(--sun)}
+
 /* bottom bar */
 .dock{position:fixed;inset-inline:0;bottom:0;z-index:20;display:flex;justify-content:center;pointer-events:none;
   padding-block:12px calc(12px + env(safe-area-inset-bottom,0px));
@@ -216,9 +223,10 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     <div class="fils" id="fils"></div>
     <div class="chips" id="quick" style="margin-top:8px"></div>
     <div id="catWrap">
-      <label class="f">الفئة</label>
+      <label class="f" id="catLabel">الفئة</label>
       <div class="catgrid" id="catGrid"></div>
     </div>
+    <label class="tog" id="owedWrap" for="owed"><input type="checkbox" id="owed"><span>اشتريته لناس وبيرجعون لي الفلوس</span></label>
     <label class="f" for="note">ملاحظة (اختياري)</label>
     <input class="txt" id="note" maxlength="60" placeholder="مثلاً: غداء مع الربع">
     <label class="f" for="date">التاريخ</label>
@@ -255,11 +263,19 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     {k:'other',n:'أخرى',e:'✨',c:'--c-other'}
   ];
   var DEP = {k:'dep',n:'إيداع',e:'💰',c:'--good'};
+  var DEP_SRC = [
+    {k:'benefit',n:'بنفت بي',e:'📲',c:'--good'},
+    {k:'fawri',n:'فوري+',e:'⚡',c:'--good'},
+    {k:'salary',n:'راتب',e:'💼',c:'--good'},
+    {k:'cash',n:'كاش',e:'💵',c:'--good'},
+    {k:'refund',n:'رد فلوس',e:'🔁',c:'--good'},
+    {k:'other',n:'أخرى',e:'💰',c:'--good'}
+  ];
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   var DAYS_S = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 
-  var state = { entries: [], budget: 0, mode: 'local', col: null, loaded: false, type: 'exp', cat: 'food', confirmDel: null, limit: 40, note: '' };
+  var state = { entries: [], budget: 0, mode: 'local', col: null, loaded: false, type: 'exp', cat: 'food', src: 'benefit', confirmDel: null, limit: 40, note: '' };
 
   /* ---------- helpers ---------- */
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -276,7 +292,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     if (!isFinite(n) || n <= 0 || n > 1000000) return NaN;
     return Math.round(n * 1000);
   }
-  function catOf(e){ if (e.type === 'dep') return DEP; return CATS.filter(function(c){ return c.k === e.cat; })[0] || CATS[CATS.length - 1]; }
+  function catOf(e){ if (e.type === 'dep') return DEP_SRC.filter(function(s){ return s.k === e.src; })[0] || DEP; return CATS.filter(function(c){ return c.k === e.cat; })[0] || CATS[CATS.length - 1]; }
   function dayLabel(s, today){
     if (s === today) return 'اليوم';
     if (s === ymd(addDays(parseYmd(today), -1))) return 'أمس';
@@ -299,12 +315,23 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function newId(){ return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
+  function toBody(e){
+    return { kind: 'entry', type: e.type, amount: e.amount, cat: e.cat, src: e.src || '', owed: !!e.owed, repaid: !!e.repaid, note: e.note, date: e.date, ts: e.ts };
+  }
   function saveEntry(e){
-    if (state.mode === 'db') {
-      var body = { kind: 'entry', type: e.type, amount: e.amount, cat: e.cat, note: e.note, date: e.date, ts: e.ts };
-      return state.col.doc(e.id).set(body);
-    }
+    if (state.mode === 'db') return state.col.doc(e.id).set(toBody(e));
     state.entries.push(e); lsSave(); render(); return Promise.resolve();
+  }
+  function updateEntry(e){
+    if (state.mode === 'db') return state.col.doc(e.id).set(toBody(e));
+    state.entries = state.entries.map(function(x){ return x.id === e.id ? e : x; }); lsSave(); render(); return Promise.resolve();
+  }
+  function repay(id){
+    var e = state.entries.filter(function(x){ return x.id === id; })[0];
+    if (!e || e.repaid) return;
+    var upd = {}; for (var k in e) upd[k] = e[k]; upd.repaid = true;
+    var dep = { id: newId(), type: 'dep', amount: e.amount, cat: 'dep', src: 'refund', owed: false, repaid: false, note: ('رد: ' + (e.note || '')).slice(0, 60), date: ymd(new Date()), ts: Date.now() };
+    updateEntry(upd).then(function(){ return saveEntry(dep); }).then(function(){ toast('انضاف المبلغ لرصيدك'); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
   }
   function removeEntry(id){
     if (state.mode === 'db') return state.col.doc(id).delete();
@@ -336,7 +363,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
         snap.docs.forEach(function(d){
           var v = d.data(); if (!v) return;
           if (d.id === 'settings') { state.budget = v.budget || 0; }
-          else if (v.kind === 'entry') { list.push({ id: d.id, type: v.type, amount: v.amount, cat: v.cat, note: v.note || '', date: v.date, ts: v.ts || 0 }); }
+          else if (v.kind === 'entry') { list.push({ id: d.id, type: v.type, amount: v.amount, cat: v.cat, src: v.src || '', owed: !!v.owed, repaid: !!v.repaid, note: v.note || '', date: v.date, ts: v.ts || 0 }); }
         });
         state.entries = list;
         if (!snap.metadata.fromCache || list.length) { state.loaded = true; clearTimeout(timer); }
@@ -351,13 +378,14 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var now = new Date(), today = ymd(now);
     var weekStart = ymd(addDays(now, -now.getDay()));
     var monthPrefix = today.slice(0, 7);
-    var r = { today: today, dayT: 0, weekT: 0, monthT: 0, monthDep: 0, balance: 0, byCat: {}, byDay: {} };
+    var r = { today: today, dayT: 0, weekT: 0, monthT: 0, monthDep: 0, owedT: 0, balance: 0, byCat: {}, byDay: {} };
     state.entries.forEach(function(e){
       if (e.type === 'dep') {
         r.balance += e.amount;
-        if (e.date.slice(0, 7) === monthPrefix) r.monthDep += e.amount;
+        if (e.date.slice(0, 7) === monthPrefix && e.src !== 'refund') r.monthDep += e.amount;
       } else {
         r.balance -= e.amount;
+        if (e.owed) { if (!e.repaid) r.owedT += e.amount; return; }
         r.byDay[e.date] = (r.byDay[e.date] || 0) + e.amount;
         if (e.date === today) r.dayT += e.amount;
         if (e.date >= weekStart && e.date <= today) r.weekT += e.amount;
@@ -386,6 +414,18 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       + '<div class="period"><div class="k">هذا الأسبوع</div><div class="v">' + num(r.weekT) + '</div><div class="u">د.ب</div></div>'
       + '<div class="period"><div class="k">هذا الشهر</div><div class="v">' + num(r.monthT) + '</div><div class="u">د.ب</div></div>'
       + '</section>';
+
+    // owed by others
+    var owedList = state.entries.filter(function(e){ return e.type === 'exp' && e.owed && !e.repaid; })
+      .sort(function(a, b){ return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0); });
+    if (owedList.length) {
+      h += '<section class="card owed"><h2><span>ناس عليهم لك</span><span class="amt-out">' + num(r.owedT) + ' <small>د.ب</small></span></h2>';
+      owedList.forEach(function(e){
+        h += '<div class="owed-row"><span class="meta"><b>' + (esc(e.note) || 'بدون ملاحظة') + '</b><span>' + dayLabel(e.date, r.today) + '</span></span>'
+          + '<span class="amt-out">' + num(e.amount) + '</span><button class="mini" data-act="repay" data-id="' + esc(e.id) + '">استلمت</button></div>';
+      });
+      h += '<p class="hint">هذا المبلغ مو محسوب من مصروفك ولا ميزانيتك. اضغط «استلمت» لما يرجعون لك الفلوس.</p></section>';
+    }
 
     // budget
     var dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -443,7 +483,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
         var c = catOf(e), isDep = e.type === 'dep';
         h += '<button class="item" data-act="item" data-id="' + esc(e.id) + '">'
           + '<span class="ic" style="background:color-mix(in srgb,var(' + c.c + ') 22%,var(--surface))">' + c.e + '</span>'
-          + '<span class="meta"><b>' + c.n + '</b><span>' + esc(e.note) + '</span></span>'
+          + '<span class="meta"><b>' + c.n + '</b><span>' + (e.owed ? (e.repaid ? '✓ رجعوا لي · ' : '⏳ لناس · ') : '') + esc(e.note) + '</span></span>'
           + '<span class="' + (isDep ? 'amt-in' : 'amt-out') + '"><span class="num">' + (isDep ? '+' : '−') + fmt(e.amount) + '</span></span></button>';
         if (state.confirmDel === e.id) {
           h += '<div class="del"><button data-act="cancel">إلغاء</button><button class="danger" data-act="del" data-id="' + esc(e.id) + '">تأكيد الحذف</button></div>';
@@ -458,23 +498,33 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
 
   /* ---------- add sheet ---------- */
   function buildForm(){
-    $('#catGrid').innerHTML = CATS.map(function(c){ return '<button type="button" class="catbtn" data-cat="' + c.k + '" aria-pressed="false"><span class="e">' + c.e + '</span>' + c.n + '</button>'; }).join('');
     $('#quick').innerHTML = [0.5, 1, 2, 5, 10, 20].map(function(v){ return '<button type="button" class="chip" data-q="' + v + '">' + v + '</button>'; }).join('');
     $('#budQuick').innerHTML = [100, 200, 300, 500, 800].map(function(v){ return '<button type="button" class="chip" data-bq="' + v + '">' + v + '</button>'; }).join('');
   }
   function setType(t){
     state.type = t;
     document.querySelectorAll('.seg button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'); });
-    $('#catWrap').hidden = t === 'dep';
+    $('#owedWrap').hidden = t === 'dep';
     $('#addTitle').textContent = t === 'exp' ? 'مصروف جديد' : 'إيداع جديد';
     var s = $('#saveBtn'); s.className = 'save ' + t; s.textContent = t === 'exp' ? 'حفظ المصروف' : 'حفظ الإيداع';
+    renderGrid(); updateNotePh();
+  }
+  function renderGrid(){
+    var dep = state.type === 'dep', list = dep ? DEP_SRC : CATS, cur = dep ? state.src : state.cat;
+    $('#catLabel').textContent = dep ? 'من وين جاك الفلوس؟' : 'الفئة';
+    $('#catGrid').innerHTML = list.map(function(c){
+      return '<button type="button" class="catbtn" data-cat="' + c.k + '" aria-pressed="' + (c.k === cur ? 'true' : 'false') + '"><span class="e">' + c.e + '</span>' + c.n + '</button>';
+    }).join('');
+  }
+  function updateNotePh(){
+    $('#note').placeholder = state.type === 'dep' ? 'من مين؟ مثلاً: حوّل لي أحمد' : ($('#owed').checked ? 'لمين؟ مثلاً: لأحمد وخالد' : 'مثلاً: غداء مع الربع');
   }
   function setCat(k){
-    state.cat = k;
+    if (state.type === 'dep') state.src = k; else state.cat = k;
     document.querySelectorAll('.catbtn').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.cat === k ? 'true' : 'false'); });
   }
   function openAdd(t){
-    setType(t); setCat(state.cat || 'food');
+    $('#owed').checked = false; setType(t);
     $('#amount').value = ''; $('#note').value = ''; $('#date').value = ymd(new Date()); $('#addErr').textContent = ''; $('#fils').textContent = '';
     $('#addScrim').hidden = false;
     setTimeout(function(){ $('#amount').focus(); }, 60);
@@ -500,6 +550,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     if (a === 'budget') { $('#budAmount').value = state.budget ? (state.budget / 1000).toFixed(3).replace(/\.?0+$/, '') : ''; $('#budErr').textContent = ''; $('#budScrim').hidden = false; setTimeout(function(){ $('#budAmount').focus(); }, 60); }
     else if (a === 'item') { state.confirmDel = state.confirmDel === t.dataset.id ? null : t.dataset.id; render(); }
     else if (a === 'cancel') { state.confirmDel = null; render(); }
+    else if (a === 'repay') { repay(t.dataset.id); }
     else if (a === 'more') { state.limit += 40; render(); }
     else if (a === 'del') {
       var id = t.dataset.id; state.confirmDel = null;
@@ -509,13 +560,14 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
   $('#amount').addEventListener('input', updateFils);
+  $('#owed').addEventListener('change', updateNotePh);
 
   $('#addForm').addEventListener('submit', function(ev){
     ev.preventDefault();
     var f = parseAmount($('#amount').value);
     if (isNaN(f)) { $('#addErr').textContent = 'اكتب مبلغ صحيح أكبر من صفر، مثل 1.500'; $('#amount').focus(); return; }
     var date = $('#date').value || ymd(new Date());
-    var e = { id: newId(), type: state.type, amount: f, cat: state.type === 'dep' ? 'dep' : state.cat, note: $('#note').value.trim().slice(0, 60), date: date, ts: Date.now() };
+    var e = { id: newId(), type: state.type, amount: f, cat: state.type === 'dep' ? 'dep' : state.cat, src: state.type === 'dep' ? state.src : '', owed: state.type === 'exp' && $('#owed').checked, repaid: false, note: $('#note').value.trim().slice(0, 60), date: date, ts: Date.now() };
     var btn = $('#saveBtn'); btn.disabled = true;
     saveEntry(e).then(function(){
       closeAll(); toast(state.type === 'exp' ? 'انحفظ المصروف' : 'انحفظ الإيداع');
