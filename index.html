@@ -247,6 +247,17 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   </form>
 </div>
 
+<div class="scrim" id="openScrim" dir="rtl" lang="ar" hidden>
+  <form class="sheet" id="openForm" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="openTitle">
+    <h3><span id="openTitle">رصيد الافتتاح</span><button type="button" class="x" data-close aria-label="إغلاق">✕</button></h3>
+    <label class="f" for="openAmount">كم كان في حسابك لما بدأت تستخدم التطبيق؟</label>
+    <div class="amount"><input id="openAmount" inputmode="decimal" placeholder="0.000"><span>د.ب</span></div>
+    <p class="hint">يدخل هذا المبلغ في رصيدك الحالي. اكتب 0 لو تبي تشيله.</p>
+    <p class="err" id="openErr" role="alert"></p>
+    <button class="save bud" type="submit">حفظ رصيد الافتتاح</button>
+  </form>
+</div>
+
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script>
@@ -275,7 +286,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   var DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   var DAYS_S = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 
-  var state = { entries: [], budget: 0, mode: 'local', col: null, loaded: false, type: 'exp', cat: 'food', src: 'benefit', confirmDel: null, limit: 40, note: '' };
+  var state = { entries: [], budget: 0, opening: 0, mode: 'local', col: null, loaded: false, type: 'exp', cat: 'food', src: 'benefit', confirmDel: null, limit: 40, note: '' };
 
   /* ---------- helpers ---------- */
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -308,10 +319,10 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   /* ---------- storage ---------- */
   var LS = 'ribya.v1';
   function lsLoad(){
-    try { var j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j) { state.entries = j.entries || []; state.budget = j.budget || 0; } } catch (e) {}
+    try { var j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j) { state.entries = j.entries || []; state.budget = j.budget || 0; state.opening = j.opening || 0; } } catch (e) {}
   }
   function lsSave(){
-    try { localStorage.setItem(LS, JSON.stringify({ entries: state.entries, budget: state.budget })); } catch (e) {}
+    try { localStorage.setItem(LS, JSON.stringify({ entries: state.entries, budget: state.budget, opening: state.opening })); } catch (e) {}
   }
   function newId(){ return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
@@ -337,10 +348,13 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     if (state.mode === 'db') return state.col.doc(id).delete();
     state.entries = state.entries.filter(function(e){ return e.id !== id; }); lsSave(); render(); return Promise.resolve();
   }
-  function saveBudget(f){
-    if (state.mode === 'db') return state.col.doc('settings').set({ kind: 'settings', budget: f });
-    state.budget = f; lsSave(); render(); return Promise.resolve();
+  function saveSettings(p){
+    var n = { budget: state.budget, opening: state.opening };
+    for (var k in p) n[k] = p[k];
+    if (state.mode === 'db') return state.col.doc('settings').set({ kind: 'settings', budget: n.budget, opening: n.opening });
+    state.budget = n.budget; state.opening = n.opening; lsSave(); render(); return Promise.resolve();
   }
+  function saveBudget(f){ return saveSettings({ budget: f }); }
 
   function startLocal(msg){
     state.mode = 'local'; state.loaded = true; lsLoad();
@@ -362,7 +376,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
         var list = [];
         snap.docs.forEach(function(d){
           var v = d.data(); if (!v) return;
-          if (d.id === 'settings') { state.budget = v.budget || 0; }
+          if (d.id === 'settings') { state.budget = v.budget || 0; state.opening = v.opening || 0; }
           else if (v.kind === 'entry') { list.push({ id: d.id, type: v.type, amount: v.amount, cat: v.cat, src: v.src || '', owed: !!v.owed, repaid: !!v.repaid, note: v.note || '', date: v.date, ts: v.ts || 0 }); }
         });
         state.entries = list;
@@ -378,7 +392,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var now = new Date(), today = ymd(now);
     var weekStart = ymd(addDays(now, -now.getDay()));
     var monthPrefix = today.slice(0, 7);
-    var r = { today: today, dayT: 0, weekT: 0, monthT: 0, monthDep: 0, owedT: 0, balance: 0, byCat: {}, byDay: {} };
+    var r = { today: today, dayT: 0, weekT: 0, monthT: 0, monthDep: 0, owedT: 0, balance: state.opening || 0, byCat: {}, byDay: {} };
     state.entries.forEach(function(e){
       if (e.type === 'dep') {
         r.balance += e.amount;
@@ -405,7 +419,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     h += '<section class="hero" aria-label="الرصيد">'
       + '<div class="lbl">رصيدك الحالي</div>'
       + '<div class="bal"><span class="cur">د.ب</span>' + (r.balance < 0 ? '<span class="num">−' + fmt(-r.balance) + '</span>' : num(r.balance)) + '</div>'
-      + '<div class="sub"><span class="pill">أودعت هذا الشهر ' + num(r.monthDep) + '</span></div>'
+      + '<div class="sub"><button class="pill" data-act="opening" style="border:0;color:inherit">' + (state.opening ? 'رصيد الافتتاح ' + num(state.opening) + ' ✎' : '+ رصيد الافتتاح') + '</button><span class="pill">أودعت هذا الشهر ' + num(r.monthDep) + '</span></div>'
       + '</section>';
 
     // periods
@@ -529,7 +543,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     $('#addScrim').hidden = false;
     setTimeout(function(){ $('#amount').focus(); }, 60);
   }
-  function closeAll(){ $('#addScrim').hidden = true; $('#budScrim').hidden = true; }
+  function closeAll(){ $('#addScrim').hidden = true; $('#budScrim').hidden = true; $('#openScrim').hidden = true; }
 
   function updateFils(){
     var f = parseAmount($('#amount').value);
@@ -548,6 +562,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     if (t.dataset.bq) { $('#budAmount').value = t.dataset.bq; return; }
     var a = t.dataset.act;
     if (a === 'budget') { $('#budAmount').value = state.budget ? (state.budget / 1000).toFixed(3).replace(/\.?0+$/, '') : ''; $('#budErr').textContent = ''; $('#budScrim').hidden = false; setTimeout(function(){ $('#budAmount').focus(); }, 60); }
+    else if (a === 'opening') { $('#openAmount').value = state.opening ? (state.opening / 1000).toFixed(3).replace(/\.?0+$/, '') : ''; $('#openErr').textContent = ''; $('#openScrim').hidden = false; setTimeout(function(){ $('#openAmount').focus(); }, 60); }
     else if (a === 'item') { state.confirmDel = state.confirmDel === t.dataset.id ? null : t.dataset.id; render(); }
     else if (a === 'cancel') { state.confirmDel = null; render(); }
     else if (a === 'repay') { repay(t.dataset.id); }
@@ -578,6 +593,14 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var f = parseAmount($('#budAmount').value);
     if (isNaN(f)) { $('#budErr').textContent = 'اكتب مبلغ صحيح أكبر من صفر'; return; }
     saveBudget(f).then(function(){ closeAll(); toast('انحفظت الميزانية'); }, function(){ $('#budErr').textContent = 'ما انحفظت. جرب مرة ثانية.'; });
+  });
+
+  $('#openForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var v = String($('#openAmount').value).replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[,،٫]/g, '.').replace(/\s/g, '');
+    var n = v === '' ? 0 : Number(v);
+    if (!isFinite(n) || n < 0 || n > 1000000) { $('#openErr').textContent = 'اكتب مبلغ صحيح، مثل 150.500'; return; }
+    saveSettings({ opening: Math.round(n * 1000) }).then(function(){ closeAll(); toast('انحفظ رصيد الافتتاح'); }, function(){ $('#openErr').textContent = 'ما انحفظ. جرب مرة ثانية.'; });
   });
 
   buildForm();
