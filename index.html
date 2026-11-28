@@ -17,7 +17,7 @@
   --bg:#EDF0F6; --surface:#FFFFFF; --ink:#14213D; --muted:#566178; --line:#DCE1EC; --soft:#F3F5F9;
   --hero:#14213D; --on-hero:#FFFFFF; --gold:#E8B03A;
   --btn-out:#C8102E; --btn-in:#0B7F72; --on-btn:#FFFFFF;
-  --good:#0B7F72; --warn:#B36B00; --bad:#C8102E; --accent:#2F5BD3;
+  --good:#087062; --warn:#9A5A00; --bad:#C8102E; --accent:#2F5BD3;
   --c-food:#D9482B; --c-coffee:#8E5A2B; --c-fuel:#2F6FEB; --c-bills:#6A4CD8;
   --c-shop:#C72E85; --c-fun:#0B8F78; --c-health:#D07A12; --c-other:#66718C; --c-in:#0B7F72;
   --f-display:'Baloo Bhaijaan 2','Tajawal',system-ui,sans-serif;
@@ -81,7 +81,7 @@ svg.i{width:1.25em;height:1.25em;flex:none}
 .hero .bal{font:800 clamp(2.5rem,12vw,3.5rem)/1.1 var(--f-display);margin-top:2px;display:flex;align-items:baseline;gap:8px;justify-content:flex-end}
 .hero .bal .cur{font-size:1rem;font-weight:700;color:var(--gold)}
 .hero .sub{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
-.pill{background:rgba(255,255,255,.14);border:0;border-radius:10px;padding:8px 12px;font-size:.85rem;color:inherit;min-height:36px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border:0;border-radius:12px;padding:0 14px;font-size:.85rem;color:inherit;min-height:44px;white-space:nowrap}
 button.pill:hover{background:rgba(255,255,255,.22)}
 
 .strip{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -110,17 +110,19 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .empty-budget p{margin:0;color:var(--muted);flex:1 1 180px}
 .btn-s{border:0;background:var(--gold);color:#1B1400;border-radius:10px;padding:11px 16px;font-weight:700;min-height:44px}
 
+.legend{display:flex;gap:16px;margin-top:10px;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
 .chart{display:grid;gap:4px;align-items:end;height:150px}
 .chart.w7{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .chart.w12{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
 .chart.w31{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px}
 .wk{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
-.wk .amt{font-size:.7rem;color:var(--muted);height:1em;white-space:nowrap}
+.wk .amt{font-size:.75rem;color:var(--muted);height:1em;white-space:nowrap}
 .wk .col{width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:var(--line);min-height:4px;transform-origin:50% 100%;animation:grow .5s cubic-bezier(.2,.8,.2,1) both}
 .w31 .wk .col{border-radius:3px 3px 1px 1px}
 .wk.now .col{background:var(--btn-out)}
 .wk.peak .col{background:var(--ink)}
-.wk .d{font-size:.72rem;color:var(--muted);white-space:nowrap;height:1.1em}
+.wk .d{font-size:.75rem;color:var(--muted);white-space:nowrap;height:1.1em}
 .wk.now .d{color:var(--ink);font-weight:700}
 
 .cat .r{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.92rem;margin-bottom:6px}
@@ -133,7 +135,7 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .tile.s svg.i{width:16px;height:16px}
 
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
-.fchip{border:1px solid var(--line);background:none;border-radius:999px;padding:8px 14px;font-size:.88rem;color:var(--muted);min-height:40px}
+.fchip{border:1px solid var(--line);background:none;border-radius:999px;padding:0 16px;font-size:.88rem;color:var(--muted);min-height:44px}
 .fchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .search{width:100%;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:12px 14px;outline:none;margin-bottom:6px}
 .search:focus{border-color:var(--accent)}
@@ -160,7 +162,7 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .owed-row{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}
 .owed-row:first-of-type{border-top:0}
 .mini{border:0;background:var(--btn-in);color:var(--on-btn);border-radius:10px;padding:10px 14px;font-weight:700;white-space:nowrap;min-height:44px}
-.meta .tag{display:inline-flex}
+.meta .tag{display:inline-flex;color:var(--ink)}
 .tag{display:inline-flex;align-items:center;font-size:.76rem;border-radius:6px;padding:0 7px;margin-inline-end:6px;background:color-mix(in srgb,var(--gold) 28%,var(--surface));color:var(--ink)}
 
 .pseg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:12px}
@@ -518,7 +520,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     h += '<section class="hero" aria-label="الرصيد"><img class="mark" src="' + LOGO + '" alt="" aria-hidden="true">'
       + '<div class="lbl">رصيدك الحالي</div>'
       + '<div class="bal"><span class="cur">د.ب</span>' + (r.balance < 0 ? '<span class="num">−' + fmt(-r.balance) + '</span>' : num(r.balance)) + '</div>'
-      + '<div class="sub"><button class="pill" data-act="opening">' + (state.opening ? 'رصيد الافتتاح ' + num(state.opening) : '+ رصيد الافتتاح') + '</button><span class="pill">أودعت هذا الشهر ' + num(r.monthDep) + '</span></div></section>';
+      + '<div class="sub"><button class="pill" data-act="opening">' + (state.opening ? 'افتتاح الحساب ' + num(state.opening) : '+ افتتاح الحساب') + '</button><span class="pill">إيداع الشهر ' + num(r.monthDep) + '</span></div></section>';
     h += '<section class="strip" aria-label="كم صرفت"><div class="row">'
       + '<div class="cell"><div class="k">اليوم</div><div class="v">' + num(r.dayT) + '</div></div>'
       + '<div class="cell"><div class="k">هذا الأسبوع</div><div class="v">' + num(r.weekT) + '</div></div>'
@@ -565,6 +567,11 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var t0 = performance.now(), dur = 600;
     (function step(t){ var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3), v = Math.round(from + (to - from) * e);
       el.textContent = (v < 0 ? '−' : '') + fmt(Math.abs(v)); if (p < 1) requestAnimationFrame(step); })(t0);
+  }
+  function legendHTML(items, today, peakK, kind){
+    var key = kind === 'year' ? today.slice(0, 7) : today, hasNow = items.some(function(x){ return x.k === key; }), hasPeak = !!peakK && peakK !== key;
+    if (!hasNow && !hasPeak) return '';
+    return '<div class="legend">' + (hasNow ? '<span><i style="background:var(--btn-out)"></i>' + (kind === 'year' ? 'هذا الشهر' : 'اليوم') + '</span>' : '') + (hasPeak ? '<span><i style="background:var(--ink)"></i>الأعلى صرفاً</span>' : '') + '</div>';
   }
   function chartHTML(items, max, cls, today, peakKey){
     var h = '<div class="chart ' + cls + '" style="--n:' + items.length + '">';
@@ -629,7 +636,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       + '<div><div class="k">' + (g.kind === 'year' ? 'أغلى شهر' : (g.kind === 'day' ? 'أكبر مصروف' : 'أغلى يوم')) + '</div><div class="v">' + (peakK ? num(peakV) : '<span class="num">—</span>') + '</div></div></div>';
     if (g.kind !== 'day') {
       var items = g.buckets.map(function(b){ return { k: b.k, l: b.l, v: byB[b.k] || 0 }; }), max = 0; items.forEach(function(x){ if (x.v > max) max = x.v; });
-      h += '<section class="card"><h2>' + (g.kind === 'year' ? 'المصروف حسب الشهر' : 'المصروف حسب اليوم') + '</h2>' + chartHTML(items, max, g.kind === 'week' ? 'w7' : g.kind === 'year' ? 'w12' : 'w31', g.kind === 'year' ? today.slice(0, 7) : today, peakK) + '</section>';
+      h += '<section class="card"><h2>' + (g.kind === 'year' ? 'المصروف حسب الشهر' : 'المصروف حسب اليوم') + '</h2>' + chartHTML(items, max, g.kind === 'week' ? 'w7' : g.kind === 'year' ? 'w12' : 'w31', g.kind === 'year' ? today.slice(0, 7) : today, peakK) + legendHTML(items, today, peakK, g.kind) + '</section>';
     }
     var cats = Object.keys(byCat).map(function(k){ return { k: k, v: byCat[k] }; }).sort(function(a, b){ return b.v - a.v; });
     if (cats.length) {
