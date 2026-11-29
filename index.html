@@ -435,7 +435,16 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function fmt(f){ return (f / 1000).toFixed(3); }
   function num(f){ return '<span class="num">' + fmt(f) + '</span>'; }
   function normNum(s){ return String(s).replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[,،٫]/g, '.').replace(/\s/g, ''); }
-  function parseAmount(s){ var v = normNum(s); if (!v) return NaN; var n = Number(v); if (!isFinite(n) || n <= 0 || n > 1000000) return NaN; return Math.round(n * 1000); }
+  var AMT_RE = /^\d{0,6}(\.\d{0,3})?$/;
+  function parseAmount(s){ var v = normNum(s); if (!v || v === '.' || !AMT_RE.test(v)) return NaN; var n = Number(v); if (!(n > 0)) return NaN; return Math.round(n * 1000); }
+  function cleanAmt(v){
+    v = normNum(v).replace(/[^0-9.]/g, '');
+    var i = v.indexOf('.'); if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 3);
+    var parts = v.split('.'), ip = parts[0].replace(/^0+(?=\d)/, '').slice(0, 6);
+    if (parts.length > 1 && ip === '') ip = '0';
+    return parts.length > 1 ? ip + '.' + parts[1] : ip;
+  }
+  function bindAmt(id){ var el = $(id); el.setAttribute('maxlength', '10'); el.setAttribute('autocomplete', 'off'); el.addEventListener('input', function(){ var c = cleanAmt(el.value); if (c !== el.value) el.value = c; }); }
   function srcKey(k){ return k === 'fawri' ? 'benefit' : k; }
   function catOf(e){
     if (e.type === 'dep') return DEP_SRC.filter(function(s){ return s.k === srcKey(e.src); })[0] || DEP;
@@ -747,7 +756,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     $('#owedWrap').hidden = t === 'dep'; $('#seg').hidden = !!state.editId;
     $('#addTitle').textContent = state.editId ? (t === 'exp' ? 'تعديل المصروف' : 'تعديل الإيداع') : (t === 'exp' ? 'مصروف جديد' : 'إيداع جديد');
     var s = $('#saveBtn'); s.className = 'save ' + t; s.innerHTML = ico('check') + (state.editId ? 'حفظ التعديل' : (t === 'exp' ? 'حفظ المصروف' : 'حفظ الإيداع'));
-    renderGrid(); updateNotePh(); renderRepeat(); renderWalCard();
+    renderGrid(); updateNotePh(); renderRepeat(); renderWalCard(); updateFils();
   }
   function renderWalCard(){
     $('#walSeg').innerHTML = ['w1', 'w2'].map(function(id){ return '<button type="button" data-w="' + id + '" aria-pressed="' + (state.wallet === id) + '">' + esc(wname(id)) + '</button>'; }).join('');
@@ -773,7 +782,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function openAdd(t){
     state.editId = null; $('#owed').checked = false; lastLoad(); setType(t);
-    $('#amount').value = ''; $('#note').value = ''; $('#date').value = ymd(new Date()); $('#addErr').textContent = ''; $('#fils').textContent = '';
+    $('#amount').value = ''; $('#note').value = ''; $('#date').value = ymd(new Date()); $('#addErr').textContent = ''; $('#fils').textContent = ''; updateFils();
     showScrim('#addScrim'); setTimeout(function(){ $('#amount').focus(); }, 60);
   }
   function openEdit(id){
@@ -791,7 +800,15 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     });
     state.editId = null;
   }
-  function updateFils(){ var f = parseAmount($('#amount').value); $('#fils').textContent = isNaN(f) ? '' : f + ' فلس' + (f >= 100 ? ' (' + (f / 100).toFixed(f % 100 ? 2 : 0) + ' ربية)' : ''); }
+  function walBal(w){ var r = compute(), b = r.bal[w]; if (state.editId) { var o = state.entries.filter(function(x){ return x.id === state.editId; })[0]; if (o && o.type === 'exp' && wal(o) === w) b += o.amount; } return b; }
+  function updateFils(){
+    var raw = $('#amount').value, f = parseAmount(raw), el = $('#fils'); el.style.color = '';
+    if (!raw) { el.textContent = 'الحد الأقصى 999999.999 د.ب، وثلاث خانات بعد الفاصلة'; return; }
+    if (isNaN(f)) { el.textContent = 'المبلغ لازم يكون أكبر من صفر'; el.style.color = 'var(--bad)'; return; }
+    var t = f + ' فلس' + (f >= 100 ? ' (' + (f / 100).toFixed(f % 100 ? 2 : 0) + ' ربية)' : '');
+    if (state.type === 'exp') { var bal = walBal(state.wallet); if (f > bal) { t += ' · تنبيه: أكبر من رصيد ' + wname(state.wallet) + ' (' + (bal < 0 ? '−' : '') + fmt(Math.abs(bal)) + ')'; el.style.color = 'var(--warn)'; } }
+    el.textContent = t;
+  }
 
   /* ---------- export ---------- */
   function exportCsv(){
@@ -812,7 +829,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var t = ev.target.closest('[data-open],[data-close],[data-t],[data-cat],[data-q],[data-bq],[data-act],[data-filter],[data-rep],[data-tab],[data-pk],[data-w],[data-card],[data-wal],[data-wf],[data-pw]');
     if (!t) { if (ev.target.classList && ev.target.classList.contains('scrim')) closeAll(); return; }
     if (t.dataset.tab) return go(t.dataset.tab);
-    if (t.dataset.w) { state.wallet = t.dataset.w; return renderWalCard(); }
+    if (t.dataset.w) { state.wallet = t.dataset.w; renderWalCard(); return updateFils(); }
     if (t.dataset.card) { state.card = t.dataset.card; return renderWalCard(); }
     if (t.dataset.wal) { state.wf = t.dataset.wal; state.filter = 'all'; state.limit = 40; return go('log'); }
     if (t.dataset.wf) { state.wf = t.dataset.wf; state.limit = 40; return renderLedger(); }
@@ -842,6 +859,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
   window.addEventListener('hashchange', function(){ go((location.hash || '').replace('#', ''), true); });
+  ['#amount', '#budAmount', '#o1', '#o2'].forEach(bindAmt);
   $('#amount').addEventListener('input', updateFils);
   $('#owed').addEventListener('change', updateNotePh);
   $('#q').addEventListener('input', function(){ state.q = this.value; state.limit = 40; renderLedger(); });
