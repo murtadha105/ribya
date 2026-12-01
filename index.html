@@ -160,11 +160,18 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .fchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .search{width:100%;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:12px 14px;outline:none;margin-bottom:6px}
 .search:focus{border-color:var(--accent)}
-.day-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 2px 6px;font-weight:700;font-size:.95rem}
+.day-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px;font-weight:700;font-size:.95rem}
 .day-h span:last-child{font-weight:500;font-size:.82rem;color:var(--muted)}
 .item:active{background:var(--soft)}
-.item{min-width:0;display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);padding:11px 2px;min-height:60px}
-.day-h + .item,.sec > .item:first-of-type{border-top:0}
+.item{min-width:0;display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);padding:11px 0;min-height:60px}
+.sec > .item:first-of-type,.dbox > .item:first-child{border-top:0}
+.dgrp{display:grid;gap:8px;margin-top:16px}
+.dbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 14px;min-width:0}
+.dbox .acts{padding:0 0 12px}
+.amt-x{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.amt-x small{font-size:.78rem;color:var(--muted);font-weight:400;line-height:1.2}
+.sumline{display:flex;gap:18px;flex-wrap:wrap;padding:6px 4px 0;font-size:.9rem;color:var(--muted)}
+.sumline b{color:var(--ink);font-variant-numeric:tabular-nums}
 .meta{flex:1;min-width:0}
 .meta b{display:block;font-weight:700}
 .meta > span{display:block;color:var(--muted);font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -320,6 +327,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
         <div class="filters" id="filters" role="group" aria-label="تصفية السجل"></div>
         <div class="filters" id="wfilters" role="group" aria-label="الحساب"></div>
         <input class="search" id="q" type="search" placeholder="دور في السجل: ملاحظة، فئة، مبلغ" aria-label="بحث في السجل">
+        <div class="sumline" id="sumline"></div>
         <div id="ledgerList"></div>
       </div>
     </section>
@@ -437,7 +445,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     cloud:'<path d="M7 18a4 4 0 0 1-.6-7.9A5.5 5.5 0 0 1 17 9.5 4.3 4.3 0 0 1 17 18z"/>'
   };
   function ico(n){ return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>'; }
-  function tile(c, small){ return '<span class="tile' + (small ? ' s' : '') + '" style="color:var(' + c.c + ');background:color-mix(in srgb,var(' + c.c + ') 16%,var(--surface))">' + ico(c.i) + '</span>'; }
+  function tile(c, small){ return '<span class="tile' + (small ? ' s' : '') + '" style="color:var(' + c.c + ');background:color-mix(in srgb,var(' + c.c + ') 12%,var(--surface))">' + ico(c.i) + '</span>'; }
 
   var CATS = [
     {k:'food',n:'أكل',i:'food',c:'--c-food'}, {k:'coffee',n:'قهوة',i:'coffee',c:'--c-coffee'},
@@ -607,11 +615,21 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
 
   /* ---------- shared list renderer ---------- */
+  function wcHTML(e){
+    var onlyCard = state.tab === 'log' && state.wf !== 'all', cs = e.card ? cardShort(e.card) : '';
+    if (onlyCard) return cs ? '<span class="wc">' + cs + '</span>' : '';
+    return '<span class="wc"><i class="wd ' + wal(e) + '"></i>' + esc(wname(wal(e))) + (cs ? '<em>' + cs + '</em>' : '') + '</span>';
+  }
+  function timeHTML(e){
+    if (!e.ts || ymd(new Date(e.ts)) !== e.date) return '';
+    var d = new Date(e.ts), h = d.getHours(), m = ('0' + d.getMinutes()).slice(-2), ap = h >= 12 ? 'م' : 'ص'; h = h % 12 || 12;
+    return '<small>' + h + ':' + m + ' ' + ap + '</small>';
+  }
   function itemHTML(e){
     var c = catOf(e), isDep = e.type === 'dep';
     var h = '<button class="item" data-act="item" data-id="' + esc(e.id) + '" aria-expanded="' + (state.sel === e.id) + '">' + tile(c)
-      + '<span class="meta"><b>' + c.n + '</b><span class="m2">' + (e.owed ? '<span class="tag">' + (e.repaid ? 'رجعوا لي' : 'لناس') + '</span>' : '') + '<span class="wc"><i class="wd ' + wal(e) + '"></i>' + esc(wname(wal(e))) + (e.card ? '<em>' + cardShort(e.card) + '</em>' : '') + '</span>' + (e.note ? '<span class="nt">' + esc(e.note) + '</span>' : '') + '</span></span>'
-      + '<span class="' + (isDep ? 'amt-in' : 'amt-out') + '"><span class="num">' + (isDep ? '+' : '−') + fmt(e.amount) + '</span></span></button>';
+      + '<span class="meta"><b>' + c.n + '</b><span class="m2">' + (e.owed ? '<span class="tag">' + (e.repaid ? 'رجعوا لي' : 'لناس') + '</span>' : '') + wcHTML(e) + (e.note ? '<span class="nt">' + esc(e.note) + '</span>' : '') + '</span></span>'
+      + '<span class="amt-x"><span class="' + (isDep ? 'amt-in' : 'amt-out') + '"><span class="num">' + (isDep ? '+' : '−') + fmt(e.amount) + '</span></span>' + timeHTML(e) + '</span></button>';
     if (state.sel === e.id) {
       if (state.confirmDel === e.id) h += '<div class="acts"><button data-act="cancel">إلغاء</button><button class="danger" data-act="del" data-id="' + esc(e.id) + '">تأكيد الحذف</button></div>';
       else h += '<div class="acts"><button data-act="edit" data-id="' + esc(e.id) + '">' + ico('edit') + 'تعديل</button>'
@@ -623,9 +641,14 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function groupedHTML(list, r, limit){
     var h = '', cur = null;
     list.slice(0, limit).forEach(function(e){
-      if (e.date !== cur) { cur = e.date; var sp = r.byDay[cur] || 0; h += '<div class="day-h"><span>' + dayLabel(cur, r.today) + '</span><span>' + (sp ? 'صرفت ' + num(sp) : '') + '</span></div>'; }
+      if (e.date !== cur) {
+        if (cur !== null) h += '</div></section>';
+        cur = e.date; var sp = r.byDay[cur] || 0;
+        h += '<section class="dgrp"><div class="day-h"><span>' + dayLabel(cur, r.today) + '</span><span>' + (sp ? 'صرفت ' + num(sp) : '') + '</span></div><div class="dbox">';
+      }
       h += itemHTML(e);
     });
+    if (cur !== null) h += '</div></section>';
     return h;
   }
   function emptyHTML(has){ return '<div class="empty">' + ico('wallet') + (has ? '<b>ما لقيت شي</b><p>غير التصفية أو كلمة البحث.</p>' : '<b>ما سجلت شي للحين</b><p>اضغط زر + تحت وسجل أول عملية لك.</p>') + '</div>'; }
@@ -721,6 +744,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       if (q && (e.note + ' ' + catOf(e).n + ' ' + wname(wal(e)) + ' ' + cardName(e.card) + ' ' + fmt(e.amount)).toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).sort(sortEntries);
+    var sx = 0, sd = 0; list.forEach(function(e){ if (e.type === 'dep') sd += e.amount; else sx += e.amount; });
+    $('#sumline').innerHTML = list.length ? '<span>مصروف <b>' + num(sx) + '</b></span><span>إيداع <b>' + num(sd) + '</b></span><span>العمليات <b class="num">' + list.length + '</b></span>' : '';
     var h = list.length ? groupedHTML(list, r, state.limit) : emptyHTML(state.entries.length > 0);
     if (list.length > state.limit) h += '<button class="more" data-act="more">عرض الأقدم</button>';
     $('#ledgerList').innerHTML = h;
