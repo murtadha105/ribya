@@ -172,6 +172,7 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .amt-x small{font-size:.78rem;color:var(--muted);font-weight:400;line-height:1.2}
 .sumline{display:flex;gap:18px;flex-wrap:wrap;padding:6px 4px 0;font-size:.9rem;color:var(--muted)}
 .sumline b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sumline .link{flex-basis:100%;justify-content:flex-start;padding-inline:0;min-height:40px}
 .meta{flex:1;min-width:0}
 .meta b{display:block;font-weight:700}
 .meta > span{display:block;color:var(--muted);font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -265,6 +266,17 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .rpb .meta b{font-weight:700}
 .seg.w{grid-template-columns:repeat(3,1fr)}
 .seg.w button{padding:0 4px}
+.inl{padding:0 0 12px;margin-top:-2px}
+.inl .mini,.ob .acts .ok{display:inline-flex;align-items:center;gap:6px}
+.od{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:color-mix(in srgb,var(--bad) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--bad) 45%,var(--line));border-radius:12px;padding:12px 14px;min-height:48px;color:var(--ink);font-weight:600}
+.od span{flex:1}
+.ob{border-top:1px solid var(--line);padding:12px 0 2px}
+.ob:first-child{border-top:0}
+.ob .acts{padding:8px 0 10px}
+.orow{display:flex;align-items:center;gap:12px}
+.late{color:var(--bad)!important;font-weight:700}
+.back{padding:0 4px;margin-bottom:-14px}
+.strip .row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sk{background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:sh 1.2s linear infinite;border-radius:16px}
 @keyframes sh{to{background-position:-200% 0}}
 
@@ -365,6 +377,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     </section>
     <section class="view" id="v-period" aria-label="الفترات" hidden></section>
     <section class="view" id="v-more" aria-label="المزيد" hidden></section>
+    <section class="view" id="v-owed" aria-label="ناس عليهم لك" hidden></section>
   </main>
 </div>
 
@@ -453,6 +466,15 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     <h3><span id="rpT">كيف رجعوا لك الفلوس؟</span><button type="button" class="x" data-close aria-label="إغلاق" data-ico="close"></button></h3>
     <p class="hint" id="rpInfo" style="margin:0 0 8px"></p>
     <div class="rp" id="rpOpts"></div>
+  </div>
+</div>
+
+<div class="scrim" id="remScrim" dir="rtl" lang="ar" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rmT">
+    <h3><span id="rmT">رسالة تذكير</span><button type="button" class="x" data-close aria-label="إغلاق" data-ico="close"></button></h3>
+    <p class="hint" style="margin:0 0 8px">انسخها أو شاركها لمن عليه فلوس. تقدر تعدل النص قبل الإرسال.</p>
+    <textarea class="txt" id="rmText" rows="5" aria-label="نص رسالة التذكير"></textarea>
+    <div class="chips" style="margin-top:12px"><button type="button" class="chip" data-act="rmcopy">نسخ الرسالة</button><button type="button" class="chip" id="rmShare" data-act="rmshare" hidden>مشاركة</button></div>
   </div>
 </div>
 
@@ -611,7 +633,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   var DAYS_S = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
-  var TABS = ['home', 'log', 'period', 'more'];
+  var TABS = ['home', 'log', 'period', 'more', 'owed'];
 
   var state = { entries: [], budget: 0, opening: 0, opening2: 0, opening3: 0, n1: 'الإسلامي', n2: 'إلى', wallet: 'w1', card: '', wf: 'all', pw: 'all', mode: 'local', col: null, loaded: false, err: '',
     tab: 'home', type: 'exp', cat: 'food', src: 'benefit', sel: null, confirmDel: null, limit: 40,
@@ -710,7 +732,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function lsLoad(){ try { var j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j) { state.entries = (j.entries || []).map(function(e){ e.src = srcKey(e.src); return e; }); state.budget = j.budget || 0; state.opening = j.opening || 0; state.opening2 = j.opening2 || 0; state.opening3 = j.opening3 || 0; state.n1 = j.n1 || state.n1; state.n2 = j.n2 || state.n2; } } catch (e) {} }
   function lsSave(){ try { localStorage.setItem(LS, JSON.stringify({ entries: state.entries, budget: state.budget, opening: state.opening, opening2: state.opening2, opening3: state.opening3, n1: state.n1, n2: state.n2 })); } catch (e) {} }
   function newId(){ return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function toBody(e){ return { kind: 'entry', type: e.type, amount: e.amount, cat: e.cat, src: e.src || '', owed: !!e.owed, repaid: !!e.repaid, wallet: wal(e), card: e.card || '', note: e.note, date: e.date, ts: e.ts }; }
+  function toBody(e){ return { kind: 'entry', type: e.type, amount: e.amount, cat: e.cat, src: e.src || '', owed: !!e.owed, repaid: !!e.repaid, repaidTo: e.repaidTo || '', repaidAt: e.repaidAt || '', repayDep: e.repayDep || '', wallet: wal(e), card: e.card || '', note: e.note, date: e.date, ts: e.ts }; }
   function saveEntry(e){ if (state.mode === 'db') return state.col.doc(e.id).set(toBody(e)); state.entries.push(e); lsSave(); render(); return Promise.resolve(); }
   function updateEntry(e){ if (state.mode === 'db') return state.col.doc(e.id).set(toBody(e)); state.entries = state.entries.map(function(x){ return x.id === e.id ? e : x; }); lsSave(); render(); return Promise.resolve(); }
   function removeEntry(id){ if (state.mode === 'db') return state.col.doc(id).delete(); state.entries = state.entries.filter(function(e){ return e.id !== id; }); lsSave(); render(); return Promise.resolve(); }
@@ -733,6 +755,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     to = (to === 'cash' || to === 'w2') ? to : 'w1';
     var upd = {}; for (var k in e) upd[k] = e[k]; upd.repaid = true;
     var dep = { id: newId(), type: 'dep', amount: e.amount, cat: 'dep', src: 'refund', wallet: to, card: to === 'cash' ? 'cash' : 'transfer', owed: false, repaid: false, note: ('رد: ' + (e.note || '')).slice(0, 60), date: ymd(new Date()), ts: Date.now() };
+    upd.repaidTo = to; upd.repaidAt = ymd(new Date()); upd.repayDep = dep.id;
     updateEntry(upd).then(function(){ return saveEntry(dep); }).then(function(){ toast(to === 'cash' ? 'انضافت لمحفظة الكاش' : 'انضاف المبلغ لحساب ' + wname(to)); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
   }
   function startLocal(err){ state.mode = 'local'; state.loaded = true; state.err = err || ''; lsLoad(); render(); }
@@ -749,7 +772,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
         snap.docs.forEach(function(d){
           var v = d.data(); if (!v) return;
           if (d.id === 'settings') { state.budget = v.budget || 0; state.opening = v.opening || 0; state.opening2 = v.opening2 || 0; state.opening3 = v.opening3 || 0; state.n1 = v.n1 || 'الإسلامي'; state.n2 = v.n2 || 'إلى'; }
-          else if (v.kind === 'entry') list.push({ id: d.id, type: v.type, amount: v.amount, cat: v.cat, src: srcKey(v.src || ''), owed: !!v.owed, repaid: !!v.repaid, wallet: v.wallet === 'w2' ? 'w2' : 'w1', card: v.card || '', note: v.note || '', date: v.date, ts: v.ts || 0 });
+          else if (v.kind === 'entry') list.push({ id: d.id, type: v.type, amount: v.amount, cat: v.cat, src: srcKey(v.src || ''), owed: !!v.owed, repaid: !!v.repaid, repaidTo: v.repaidTo || '', repaidAt: v.repaidAt || '', repayDep: v.repayDep || '', wallet: v.wallet === 'w2' ? 'w2' : (v.wallet === 'cash' ? 'cash' : 'w1'), card: v.card || '', note: v.note || '', date: v.date, ts: v.ts || 0 });
         });
         state.entries = list; state.err = '';
         if (!snap.metadata.fromCache || list.length) { state.loaded = true; clearTimeout(timer); }
@@ -800,11 +823,55 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var d = new Date(e.ts), h = d.getHours(), m = ('0' + d.getMinutes()).slice(-2), ap = h >= 12 ? 'م' : 'ص'; h = h % 12 || 12;
     return '<small>' + h + ':' + m + ' ' + ap + '</small>';
   }
+  function owedAll(){ return state.entries.filter(function(e){ return e.type === 'exp' && e.owed && !e.repaid; }).sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); }); }
+  function owedWhen(e, today){ var d = diffDays(e.date, today); return (d >= 2 ? ageText(d) + '، ' : '') + dayLabel(e.date, today); }
+  function owedRowHTML(e, today){
+    var d = diffDays(e.date, today);
+    return '<div class="ob"><div class="orow"><span class="meta"><b>' + (esc(e.note) || 'بدون ملاحظة') + '</b><span class="m2"><span class="wc"><i class="wd ' + wal(e) + '"></i>' + esc(wname(wal(e))) + '</span><span class="nt' + (d >= 7 ? ' late' : '') + '">' + owedWhen(e, today) + '</span></span></span><span class="amt-out"><span class="num">' + fmt(e.amount) + '</span></span></div>'
+      + '<div class="acts"><button class="ok" data-act="repay" data-id="' + esc(e.id) + '">' + ico('check') + 'تم الاستلام</button><button data-act="remind" data-id="' + esc(e.id) + '">رسالة تذكير</button></div></div>';
+  }
+  function repaidRowHTML(e, today){
+    var to = e.repaidTo ? (e.repaidTo === 'cash' ? 'كاش' : wname(e.repaidTo)) : '';
+    return '<div class="ob"><div class="orow"><span class="meta"><b>' + (esc(e.note) || 'بدون ملاحظة') + '</b><span class="m2"><span class="tag">رجعوا لي' + (to ? ' ' + esc(to) : '') + '</span><span class="nt">' + dayLabel(e.repaidAt || e.date, today) + '</span></span></span><span class="amt-in"><span class="num">' + fmt(e.amount) + '</span></span></div>'
+      + (e.repayDep ? '<div class="acts"><button data-act="undorepay" data-id="' + esc(e.id) + '">تراجع عن الاستلام</button></div>' : '') + '</div>';
+  }
+  function renderOwed(){
+    var today = ymd(new Date()), list = owedAll(), tot = 0; list.forEach(function(e){ tot += e.amount; });
+    var late = list.filter(function(e){ return diffDays(e.date, today) >= 7; }), fresh = list.filter(function(e){ return diffDays(e.date, today) < 7; });
+    var h = '<button class="link back" data-act="owedback">' + ico('right') + 'رجوع</button><h2 class="vt">ناس عليهم لك</h2>';
+    h += '<div class="strip"><div class="row two"><div class="cell"><div class="k">المجموع</div><div class="v">' + num(tot) + '</div></div><div class="cell"><div class="k">عدد العمليات</div><div class="v"><span class="num">' + list.length + '</span></div></div></div></div>';
+    if (!list.length) h += '<div class="empty">' + ico('check') + '<b>ما أحد عليه لك شي</b><p>لما تسجل مصروف وتفعل «اشتريته لناس وبيرجعون لي الفلوس»، يطلع هنا.</p></div>';
+    else h += '<p class="hint" style="margin:0">اضغط «تم الاستلام» وحدد كيف رجعوا لك الفلوس: كاش أو لحساب. و«رسالة تذكير» تجهز لك نص تبعثه لهم.</p>';
+    if (late.length) h += '<section class="sec"><h2>متأخرة <small class="late">٧ أيام فأكثر</small></h2><div class="dbox">' + late.map(function(e){ return owedRowHTML(e, today); }).join('') + '</div></section>';
+    if (fresh.length) h += '<section class="sec"><h2>جديدة</h2><div class="dbox">' + fresh.map(function(e){ return owedRowHTML(e, today); }).join('') + '</div></section>';
+    var done = state.entries.filter(function(e){ return e.type === 'exp' && e.owed && e.repaid; }).sort(function(a, b){ var x = a.repaidAt || a.date, y = b.repaidAt || b.date; return x < y ? 1 : (x > y ? -1 : 0); }).slice(0, 10);
+    if (done.length) h += '<section class="sec"><h2>آخر اللي رجعوا لك</h2><div class="dbox">' + done.map(function(e){ return repaidRowHTML(e, today); }).join('') + '</div></section>';
+    $('#v-owed').innerHTML = h;
+  }
+  function overdueHTML(){
+    var today = ymd(new Date()), late = owedAll().filter(function(e){ return diffDays(e.date, today) >= 7; }), t = 0; late.forEach(function(e){ t += e.amount; });
+    if (!late.length) return '';
+    return '<button class="od" data-tab="owed">' + ico('wallet') + '<span>' + (late.length === 1 ? 'عندك مبلغ متأخر' : 'عندك ' + late.length + ' مبالغ متأخرة') + ' (٧ أيام فأكثر) بمجموع ' + fmt(t) + ' د.ب</span>' + ico('left') + '</button>';
+  }
+  function remindText(e){
+    var today = ymd(new Date()), d = diffDays(e.date, today);
+    return 'السلام عليكم، تذكير بسيط بمبلغ ' + fmt(e.amount) + ' د.ب' + (e.note ? ' (' + e.note + ')' : '') + (d >= 1 ? ' من ' + dayLabel(e.date, today) : '') + '. إذا تيسر عندك حوّله لي أو عطني إياه. شاكر لك.';
+  }
+  function openRemind(id){
+    var e = state.entries.filter(function(x){ return x.id === id; })[0]; if (!e) return;
+    $('#rmText').value = remindText(e); $('#rmShare').hidden = !navigator.share; showScrim('#remScrim');
+  }
+  function undoRepay(id){
+    var e = state.entries.filter(function(x){ return x.id === id; })[0]; if (!e || !e.repaid) return;
+    var upd = {}; for (var k in e) upd[k] = e[k]; upd.repaid = false; upd.repaidTo = ''; upd.repaidAt = ''; var dep = e.repayDep; upd.repayDep = '';
+    (dep ? removeEntry(dep) : Promise.resolve()).then(function(){ return updateEntry(upd); }).then(function(){ toast('تم التراجع، رجع المبلغ لقائمة المستحقات'); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
+  }
   function itemHTML(e){
     var c = catOf(e), isDep = e.type === 'dep';
     var h = '<button class="item" data-act="item" data-id="' + esc(e.id) + '" aria-expanded="' + (state.sel === e.id) + '">' + tile(c)
-      + '<span class="meta"><b>' + c.n + '</b><span class="m2">' + (e.owed ? '<span class="tag">' + (e.repaid ? 'رجعوا لي' : 'لناس') + '</span>' : '') + wcHTML(e) + (e.note ? '<span class="nt">' + esc(e.note) + '</span>' : '') + '</span></span>'
+      + '<span class="meta"><b>' + c.n + '</b><span class="m2">' + (e.owed ? '<span class="tag">' + (e.repaid ? 'رجعوا لي' + (e.repaidTo ? ' ' + (e.repaidTo === 'cash' ? 'كاش' : wname(e.repaidTo)) : '') : 'لناس') + '</span>' : '') + wcHTML(e) + (e.note ? '<span class="nt">' + esc(e.note) + '</span>' : '') + '</span></span>'
       + '<span class="amt-x"><span class="' + (isDep ? 'amt-in' : 'amt-out') + '"><span class="num">' + (isDep ? '+' : '−') + fmt(e.amount) + '</span></span>' + timeHTML(e) + '</span></button>';
+    if (e.owed && !e.repaid && state.sel !== e.id) h += '<div class="inl"><button class="mini" data-act="repay" data-id="' + esc(e.id) + '">' + ico('check') + 'تم الاستلام</button></div>';
     if (state.sel === e.id) {
       if (state.confirmDel === e.id) h += '<div class="acts"><button data-act="cancel">إلغاء</button><button class="danger" data-act="del" data-id="' + esc(e.id) + '">تأكيد الحذف</button></div>';
       else h += '<div class="acts"><button data-act="edit" data-id="' + esc(e.id) + '">' + ico('edit') + 'تعديل</button>'
@@ -832,12 +899,12 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function render(){
     $('#todayChip').textContent = DAYS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MONTHS[new Date().getMonth()];
     var b = $('#banner'); b.hidden = !state.err; b.textContent = state.err;
-    renderHome(); renderLedger(); renderPeriod(); renderMore(); applyTab();
+    renderHome(); renderLedger(); renderPeriod(); renderMore(); renderOwed(); applyTab();
     updateBell(); if (!$('#notifScrim').hidden) renderNotif(); if (state.loaded) writeMeta();
   }
   function renderHome(){
     if (!state.loaded) { $('#v-home').innerHTML = '<div class="sk" style="height:172px"></div><div class="sk" style="height:112px"></div><div class="sk" style="height:96px"></div>'; return; }
-    var r = compute(), now = new Date(), h = tipHTML() + bankSwitch(r, state.wf === 'cash');
+    var r = compute(), now = new Date(), h = tipHTML() + overdueHTML() + bankSwitch(r, state.wf === 'cash');
     h += '<section class="hero" aria-label="الرصيد"><img class="mark" src="' + LOGO + '" alt="" aria-hidden="true">'
       + '<div class="lbl">' + (state.wf === 'all' ? 'رصيدك في الحسابات' : 'رصيد ' + esc(wname(state.wf))) + '</div>'
       + '<div class="bal"><span class="cur">د.ب</span>' + '<span class="num">' + balFmt(r.shown) + '</span>' + '</div>'
@@ -856,9 +923,9 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       h += '<section class="card owed"><h2><span>ناس عليهم لك</span><span class="amt-out">' + num(r.owedT) + ' <small>د.ب</small></span></h2>';
       owedList.forEach(function(e){
         h += '<div class="owed-row"><span class="meta"><b>' + (esc(e.note) || 'بدون ملاحظة') + '</b><span>' + dayLabel(e.date, r.today) + (diffDays(e.date, r.today) >= 2 ? ' (' + ageText(diffDays(e.date, r.today)) + ')' : '') + '</span></span>'
-          + '<span class="amt-out">' + num(e.amount) + '</span><button class="mini" data-act="repay" data-id="' + esc(e.id) + '">استلمت</button></div>';
+          + '<span class="amt-out">' + num(e.amount) + '</span><button class="mini" data-act="repay" data-id="' + esc(e.id) + '">تم الاستلام</button></div>';
       });
-      h += '<p class="hint">هذا المبلغ مو محسوب من مصروفك ولا ميزانيتك. اضغط «استلمت» لما يرجعون لك الفلوس.</p></section>';
+      h += '<p class="hint">هذا المبلغ مو محسوب من مصروفك ولا ميزانيتك. اضغط «تم الاستلام» وحدد كيف رجعوا لك الفلوس.</p><button class="link" data-tab="owed">فتح قسم المستحقات والتذكير</button></section>';
     }
 
     var dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left = dim - now.getDate() + 1;
@@ -921,7 +988,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       return true;
     }).sort(sortEntries);
     var sx = 0, sd = 0; list.forEach(function(e){ if (e.type === 'dep') sd += e.amount; else sx += e.amount; });
-    $('#sumline').innerHTML = list.length ? '<span>مصروف <b>' + num(sx) + '</b></span><span>إيداع <b>' + num(sd) + '</b></span><span>العمليات <b class="num">' + list.length + '</b></span>' : '';
+    var ol = state.filter === 'owed' ? '<button class="link" data-tab="owed">فتح قسم المستحقات والتذكير</button>' : '';
+    $('#sumline').innerHTML = ol + (list.length ? '<span>مصروف <b>' + num(sx) + '</b></span><span>إيداع <b>' + num(sd) + '</b></span><span>العمليات <b class="num">' + list.length + '</b></span>' : '');
     var h = list.length ? groupedHTML(list, r, state.limit) : emptyHTML(state.entries.length > 0);
     if (list.length > state.limit) h += '<button class="more" data-act="more">عرض الأقدم</button>';
     $('#ledgerList').innerHTML = h;
@@ -990,6 +1058,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function renderMore(){
     var dbm = state.mode === 'db';
     $('#v-more').innerHTML = '<h2 class="vt">المزيد</h2><div class="sec">'
+      + '<button class="row-btn" data-tab="owed">' + tile({ c: '--c-health', i: 'wallet' }) + '<span class="meta"><b>ناس عليهم لك</b><span class="val">' + (owedAll().length ? fmt(owedAll().reduce(function(t, e){ return t + e.amount; }, 0)) + ' د.ب (' + owedAll().length + ')' : 'ما أحد عليه لك شي') + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="budget">' + tile({ c: '--c-bills', i: 'target' }) + '<span class="meta"><b>الميزانية الشهرية</b><span class="val">' + (state.budget ? fmt(state.budget) + ' د.ب' : 'ما حددتها للحين') + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="opening">' + tile({ c: '--c-fuel', i: 'bank' }) + '<span class="meta"><b>الحسابات والافتتاح</b><span class="val">' + esc(state.n1) + ' ' + fmt(state.opening) + '</span><span class="val">' + esc(state.n2) + ' ' + fmt(state.opening2) + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="export">' + tile({ c: '--c-fun', i: 'download' }) + '<span class="meta"><b>تصدير السجل</b><span class="val">ملف جدول يفتح في إكسل</span></span><span class="chev">' + ico('left') + '</span></button></div>'
@@ -1007,6 +1076,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function go(t, fromHash){
     if (TABS.indexOf(t) < 0) t = 'home';
+    if (t === 'owed' && state.tab !== 'owed') state.prevTab = state.tab;
     var ch = state.tab !== t; state.tab = t; state.sel = null; state.confirmDel = null;
     if (!fromHash) { try { if (location.hash !== '#' + t) location.hash = t; } catch (e) {} }
     var old = go.prev; go.prev = t;
@@ -1070,7 +1140,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function showScrim(id){ var el = $(id); clearTimeout(el._t); el.classList.remove('out'); el.hidden = false; }
   function closeAll(){
-    ['#addScrim', '#budScrim', '#openScrim', '#notifScrim', '#repayScrim'].forEach(function(id){
+    ['#addScrim', '#budScrim', '#openScrim', '#notifScrim', '#repayScrim', '#remScrim'].forEach(function(id){
       var el = $(id); if (el.hidden) return; el.classList.add('out');
       clearTimeout(el._t); el._t = setTimeout(function(){ el.hidden = true; el.classList.remove('out'); }, 180);
     });
@@ -1123,6 +1193,11 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     else if (a === 'opening') openOpening();
     else if (a === 'export') exportCsv();
     else if (a === 'lock') toggleLock();
+    else if (a === 'owedback') go(state.prevTab && state.prevTab !== 'owed' ? state.prevTab : 'home');
+    else if (a === 'remind') openRemind(t.dataset.id);
+    else if (a === 'undorepay') undoRepay(t.dataset.id);
+    else if (a === 'rmcopy') { var rt = $('#rmText'); rt.select(); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(rt.value) : Promise.reject()).then(function(){ toast('اننسخت الرسالة'); }, function(){ try { document.execCommand('copy'); toast('اننسخت الرسالة'); } catch (x) { toast('حدد النص وانسخه'); } }); }
+    else if (a === 'rmshare') { if (navigator.share) navigator.share({ text: $('#rmText').value }).catch(function(){}); }
     else if (a === 'cashlog') { state.wf = 'cash'; state.filter = 'all'; state.limit = 40; go('log'); }
     else if (a === 'notifs') { showScrim('#notifScrim'); renderNotif(); }
     else if (a === 'tiphide') { try { localStorage.setItem('ribya.tipHide', ymd(new Date())); } catch (x) {} render(); }
