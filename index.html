@@ -120,10 +120,10 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .card.owed{border:1px solid var(--c-health);border-radius:14px;padding:16px 16px 6px;background:color-mix(in srgb,var(--c-health) 20%,var(--surface))}
 .card.owed .owed-row{border-top-color:color-mix(in srgb,var(--c-health) 40%,var(--surface))}
 .dbox{overflow:hidden}
-.item.owed{width:calc(100% + 28px)}
-.item.owed,.inl.ow,.acts.ow{background:color-mix(in srgb,var(--c-health) 16%,var(--surface));margin-inline:-14px;padding-inline:14px}
-.dbox.owedbox{background:color-mix(in srgb,var(--c-health) 16%,var(--surface));border-color:var(--c-health)}
-.dbox.owedbox.late{background:color-mix(in srgb,var(--bad) 14%,var(--surface));border-color:var(--bad)}
+.dbox.owedbox{background:color-mix(in srgb,var(--c-health) 22%,var(--surface));border:1.5px solid var(--c-health)}
+.dbox.owedbox > .item{border-top:0}
+.dbox.owedbox .m2,.dbox.owedbox .amt-x small{color:color-mix(in srgb,var(--muted) 45%,var(--ink))}
+.dbox.owedbox.late{background:color-mix(in srgb,var(--bad) 18%,var(--surface));border-color:var(--bad)}
 .dbox.owedbox .ob{border-top-color:color-mix(in srgb,var(--c-health) 40%,var(--surface))}
 .dbox.owedbox.late .ob{border-top-color:color-mix(in srgb,var(--bad) 40%,var(--surface))}
 .sec{min-width:0;padding:20px 0 0;border-top:1px solid var(--line)}
@@ -968,16 +968,24 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     return h;
   }
   function groupedHTML(list, r, limit){
-    var h = '', cur = null;
+    var h = '', cur = null, open = false;
     list.slice(0, limit).forEach(function(e){
       if (e.date !== cur) {
-        if (cur !== null) h += '</div></section>';
+        if (open) { h += '</div>'; open = false; }
+        if (cur !== null) h += '</section>';
         cur = e.date; var sp = r.byDay[cur] || 0;
-        h += '<section class="dgrp"><div class="day-h"><span>' + dayLabel(cur, r.today) + '</span><span>' + (sp ? 'صرفت ' + num(sp) : '') + '</span></div><div class="dbox">';
+        h += '<section class="dgrp"><div class="day-h"><span>' + dayLabel(cur, r.today) + '</span><span>' + (sp ? 'صرفت ' + num(sp) : '') + '</span></div>';
       }
-      h += itemHTML(e);
+      if (e.owed && !e.repaid) {
+        if (open) { h += '</div>'; open = false; }
+        h += '<div class="dbox owedbox' + (diffDays(e.date, r.today) >= 7 ? ' late' : '') + '">' + itemHTML(e) + '</div>';
+      } else {
+        if (!open) { h += '<div class="dbox">'; open = true; }
+        h += itemHTML(e);
+      }
     });
-    if (cur !== null) h += '</div></section>';
+    if (open) h += '</div>';
+    if (cur !== null) h += '</section>';
     return h;
   }
   function emptyHTML(has){ return '<div class="empty">' + ico('wallet') + (has ? '<b>ما لقيت شي</b><p>غير التصفية أو كلمة البحث.</p>' : '<b>ما سجلت شي للحين</b><p>اضغط زر + تحت وسجل أول عملية لك.</p>') + '</div>'; }
