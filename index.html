@@ -293,6 +293,10 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .ah .am{margin-inline-start:auto;font:800 1.2rem var(--f-display)}
 .crow{display:flex;justify-content:space-between;gap:10px;padding:6px 0 0;font-size:.92rem;color:var(--muted)}
 .crow b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.tot{display:grid;gap:2px;padding:6px 4px 2px}
+.tot .tl{color:var(--muted);font-size:.9rem}
+.tot .tv{font:800 clamp(2.4rem,11vw,3.2rem)/1.1 var(--f-display);display:flex;align-items:baseline;gap:8px}
+.tot .tv small{font:700 1rem var(--f-body);color:var(--muted)}
 .sk{background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:sh 1.2s linear infinite;border-radius:16px}
 @keyframes sh{to{background-position:-200% 0}}
 
@@ -394,6 +398,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     <section class="view" id="v-period" aria-label="الفترات" hidden></section>
     <section class="view" id="v-more" aria-label="المزيد" hidden></section>
     <section class="view" id="v-owed" aria-label="ناس عليهم لك" hidden></section>
+    <section class="view" id="v-spend" aria-label="إجمالي المصروفات" hidden></section>
   </main>
 </div>
 
@@ -649,9 +654,9 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   var DAYS_S = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
-  var TABS = ['home', 'log', 'period', 'more', 'owed'];
+  var TABS = ['home', 'log', 'period', 'more', 'owed', 'spend'];
 
-  var state = { entries: [], budget: 0, opening: 0, opening2: 0, opening3: 0, n1: 'الإسلامي', n2: 'إلى', wallet: 'w1', card: '', wf: 'all', pw: 'all', mode: 'local', col: null, loaded: false, err: '',
+  var state = { entries: [], budget: 0, opening: 0, opening2: 0, opening3: 0, n1: 'الإسلامي', n2: 'إلى', wallet: 'w1', card: '', wf: 'all', pw: 'all', sr: 'all', mode: 'local', col: null, loaded: false, err: '',
     tab: 'home', type: 'exp', cat: 'food', src: 'benefit', sel: null, confirmDel: null, limit: 40,
     filter: 'all', q: '', editId: null, pk: 'month', po: 0 };
 
@@ -853,7 +858,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function spendHomeHTML(){
     var prefix = ymd(new Date()).slice(0, 7), sp = spendBy(state.entries.filter(function(e){ return e.date.slice(0, 7) === prefix; }));
     if (!sp.tot) return '';
-    return '<section class="sec"><h2>صرفت من كل حساب هذا الشهر</h2>' + ['w1', 'w2', 'cash'].filter(function(w){ return sp.by[w]; }).map(function(w){
+    return '<section class="sec"><h2><span>صرفت من كل حساب هذا الشهر</span><button class="link" data-tab="spend">كل المصروفات</button></h2>' + ['w1', 'w2', 'cash'].filter(function(w){ return sp.by[w]; }).map(function(w){
       var x = sp.by[w], pc = Math.round(x.t / sp.tot * 100);
       return '<button class="acr" data-act="spendto" data-sw="' + w + '">' + wIcon(w) + '<span class="meta"><b>' + esc(wname(w)) + '</b><span class="mtr"><i style="width:' + pc + '%;background:' + wColor(w) + '"></i></span></span><span class="amt-out"><span class="num">' + fmt(x.t) + '</span><span class="pc">' + pc + '%</span></span></button>';
     }).join('') + '</section>';
@@ -882,6 +887,44 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var done = state.entries.filter(function(e){ return e.type === 'exp' && e.owed && e.repaid; }).sort(function(a, b){ var x = a.repaidAt || a.date, y = b.repaidAt || b.date; return x < y ? 1 : (x > y ? -1 : 0); }).slice(0, 10);
     if (done.length) h += '<section class="sec"><h2>آخر اللي رجعوا لك</h2><div class="dbox">' + done.map(function(e){ return repaidRowHTML(e, today); }).join('') + '</div></section>';
     $('#v-owed').innerHTML = h;
+  }
+  var SR = [['all', 'الكل'], ['year', 'هذه السنة'], ['month', 'هذا الشهر'], ['week', 'هذا الأسبوع'], ['day', 'اليوم']];
+  function spendFrom(k){
+    var now = new Date(), t = ymd(now);
+    if (k === 'year') return t.slice(0, 4) + '-01-01';
+    if (k === 'month') return t.slice(0, 7) + '-01';
+    if (k === 'week') return ymd(addDays(now, -now.getDay()));
+    if (k === 'day') return t;
+    return '0000-00-00';
+  }
+  function renderSpend(){
+    var from = spendFrom(state.sr), list = state.entries.filter(function(e){ return e.type === 'exp' && e.date >= from; });
+    var sp = spendBy(list), tot = sp.tot, owedS = 0, i;
+    list.forEach(function(e){ if (e.owed) owedS += e.amount; });
+    var h = '<button class="link back" data-act="owedback">' + ico('right') + 'رجوع</button><h2 class="vt">إجمالي المصروفات</h2>';
+    h += '<div class="filters" role="group" aria-label="الفترة">' + SR.map(function(x){ return '<button class="fchip" data-sr="' + x[0] + '" aria-pressed="' + (state.sr === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (!tot) {
+      h += '<div class="empty">' + ico('wallet') + '<b>ما فيه مصروفات في هذي الفترة</b><p>جرب فترة ثانية من الأزرار فوق.</p></div>';
+    } else {
+      h += '<div class="tot"><span class="tl">إجمالي ما صرفته</span><span class="tv"><span class="num">' + fmt(tot) + '</span><small>د.ب</small></span></div>';
+      h += '<div class="strip"><div class="row two"><div class="cell"><div class="k">عدد العمليات</div><div class="v"><span class="num">' + list.length + '</span></div></div><div class="cell"><div class="k">مصروفك الشخصي</div><div class="v">' + num(tot - owedS) + '</div></div></div>'
+        + (owedS ? '<div class="cmp"><div class="l"><span>منها لناس (راجعة لك أو بانتظارها)</span><span>' + num(owedS) + '</span></div></div>' : '') + '</div>';
+      h += '<section class="sec"><h2>حسب المحفظة</h2>' + ['w1', 'w2', 'cash'].map(function(w){
+        var x = sp.by[w] || { t: 0, o: 0, c: {} }, pc = tot ? Math.round(x.t / tot * 100) : 0;
+        var cards = Object.keys(x.c).map(function(k){ return { k: k, v: x.c[k] }; }).sort(function(a, b){ return b.v - a.v; });
+        return '<div class="acc"><div class="ah">' + wIcon(w) + '<b>' + esc(wname(w)) + '</b><span class="am">' + num(x.t) + '</span></div>'
+          + '<span class="mtr"><i style="width:' + pc + '%;background:' + wColor(w) + '"></i></span>'
+          + '<div class="crow"><span>نسبتها من الإجمالي</span><b>' + pc + '%</b></div>'
+          + cards.map(function(c){ return '<div class="crow"><span>' + cardName(c.k === 'none' ? '' : c.k) + '</span><b>' + fmt(c.v) + '</b></div>'; }).join('') + '</div>';
+      }).join('') + '</section>';
+      var byCat = {}; list.forEach(function(e){ byCat[e.cat] = (byCat[e.cat] || 0) + e.amount; });
+      var cats = Object.keys(byCat).map(function(k){ return { k: k, v: byCat[k] }; }).sort(function(a, b){ return b.v - a.v; });
+      h += '<section class="sec"><h2>حسب الفئة</h2>' + cats.map(function(c){
+        var cat = CATS.filter(function(x){ return x.k === c.k; })[0] || CATS[CATS.length - 1], pc = Math.round(c.v / tot * 100);
+        return '<div class="cat"><div class="r"><span class="nm">' + tile(cat, true) + cat.n + '</span><span>' + num(c.v) + ' <small style="color:var(--muted)">(' + pc + '%)</small></span></div><div class="t"><i style="width:' + pc + '%;background:var(' + cat.c + ')"></i></div></div>';
+      }).join('') + '</section>';
+    }
+    $('#v-spend').innerHTML = h;
   }
   function overdueHTML(){
     var today = ymd(new Date()), late = owedAll().filter(function(e){ return diffDays(e.date, today) >= 7; }), t = 0; late.forEach(function(e){ t += e.amount; });
@@ -934,7 +977,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function render(){
     $('#todayChip').textContent = DAYS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MONTHS[new Date().getMonth()];
     var b = $('#banner'); b.hidden = !state.err; b.textContent = state.err;
-    renderHome(); renderLedger(); renderPeriod(); renderMore(); renderOwed(); applyTab();
+    renderHome(); renderLedger(); renderPeriod(); renderMore(); renderOwed(); renderSpend(); applyTab();
     updateBell(); if (!$('#notifScrim').hidden) renderNotif(); if (state.loaded) writeMeta();
   }
   function renderHome(){
@@ -1105,6 +1148,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function renderMore(){
     var dbm = state.mode === 'db';
     $('#v-more').innerHTML = '<h2 class="vt">المزيد</h2><div class="sec">'
+      + '<button class="row-btn" data-tab="spend">' + tile({ c: '--c-food', i: 'calendar' }) + '<span class="meta"><b>إجمالي المصروفات</b><span class="val">مجموع صرفك من كل المحافظ</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-tab="owed">' + tile({ c: '--c-health', i: 'wallet' }) + '<span class="meta"><b>ناس عليهم لك</b><span class="val">' + (owedAll().length ? fmt(owedAll().reduce(function(t, e){ return t + e.amount; }, 0)) + ' د.ب (' + owedAll().length + ')' : 'ما أحد عليه لك شي') + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="budget">' + tile({ c: '--c-bills', i: 'target' }) + '<span class="meta"><b>الميزانية الشهرية</b><span class="val">' + (state.budget ? fmt(state.budget) + ' د.ب' : 'ما حددتها للحين') + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="opening">' + tile({ c: '--c-fuel', i: 'bank' }) + '<span class="meta"><b>الحسابات والافتتاح</b><span class="val">' + esc(state.n1) + ' ' + fmt(state.opening) + '</span><span class="val">' + esc(state.n2) + ' ' + fmt(state.opening2) + '</span></span><span class="chev">' + ico('left') + '</span></button>'
@@ -1123,7 +1167,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function go(t, fromHash){
     if (TABS.indexOf(t) < 0) t = 'home';
-    if (t === 'owed' && state.tab !== 'owed') state.prevTab = state.tab;
+    if ((t === 'owed' || t === 'spend') && state.tab !== t) state.prevTab = state.tab;
     var ch = state.tab !== t; state.tab = t; state.sel = null; state.confirmDel = null;
     if (!fromHash) { try { if (location.hash !== '#' + t) location.hash = t; } catch (e) {} }
     var old = go.prev; go.prev = t;
@@ -1219,9 +1263,10 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function mstr(f){ return f ? (f / 1000).toFixed(3).replace(/\.?0+$/, '') : ''; }
   function openOpening(){ $('#n1').value = state.n1; $('#n2').value = state.n2; $('#o1').value = mstr(state.opening); $('#o2').value = mstr(state.opening2); $('#o3').value = mstr(state.opening3); $('#openErr').textContent = ''; showScrim('#openScrim'); setTimeout(function(){ $('#n1').focus(); }, 60); }
   document.addEventListener('click', function(ev){
-    var t = ev.target.closest('[data-open],[data-close],[data-t],[data-cat],[data-q],[data-bq],[data-act],[data-filter],[data-rep],[data-tab],[data-pk],[data-w],[data-card],[data-wal],[data-wf],[data-pw],[data-rto]');
+    var t = ev.target.closest('[data-open],[data-close],[data-t],[data-cat],[data-q],[data-bq],[data-act],[data-filter],[data-rep],[data-tab],[data-pk],[data-w],[data-card],[data-wal],[data-wf],[data-pw],[data-rto],[data-sr]');
     if (!t) { if (ev.target.classList && ev.target.classList.contains('scrim')) closeAll(); return; }
     if (t.dataset.tab) return go(t.dataset.tab);
+    if (t.dataset.sr) { state.sr = t.dataset.sr; return renderSpend(); }
     if (t.dataset.rto) { var rid = state.repayId; closeAll(); if (rid) repay(rid, t.dataset.rto); return; }
     if (t.dataset.w) { state.wallet = t.dataset.w; renderWalCard(); return updateFils(); }
     if (t.dataset.card) { state.card = t.dataset.card; return renderWalCard(); }
