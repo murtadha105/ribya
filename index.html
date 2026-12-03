@@ -117,7 +117,15 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .card{min-width:0;padding:20px 0 0;border-top:1px solid var(--line)}
 .card h2,.sec h2{font:700 1.05rem/1.3 var(--f-display);margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .link{background:none;border:0;color:var(--accent);font-weight:700;padding:10px 6px;min-height:44px;font-size:.9rem;display:inline-flex;align-items:center;gap:6px}
-.card.owed{border:1px solid var(--gold);border-radius:12px;padding:16px 16px 4px;background:color-mix(in srgb,var(--gold) 10%,var(--surface))}
+.card.owed{border:1px solid var(--c-health);border-radius:14px;padding:16px 16px 6px;background:color-mix(in srgb,var(--c-health) 20%,var(--surface))}
+.card.owed .owed-row{border-top-color:color-mix(in srgb,var(--c-health) 40%,var(--surface))}
+.dbox{overflow:hidden}
+.item.owed{width:calc(100% + 28px)}
+.item.owed,.inl.ow,.acts.ow{background:color-mix(in srgb,var(--c-health) 16%,var(--surface));margin-inline:-14px;padding-inline:14px}
+.dbox.owedbox{background:color-mix(in srgb,var(--c-health) 16%,var(--surface));border-color:var(--c-health)}
+.dbox.owedbox.late{background:color-mix(in srgb,var(--bad) 14%,var(--surface));border-color:var(--bad)}
+.dbox.owedbox .ob{border-top-color:color-mix(in srgb,var(--c-health) 40%,var(--surface))}
+.dbox.owedbox.late .ob{border-top-color:color-mix(in srgb,var(--bad) 40%,var(--surface))}
 .sec{min-width:0;padding:20px 0 0;border-top:1px solid var(--line)}
 .sec > h2{padding-top:0}
 
@@ -882,8 +890,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     h += '<div class="strip"><div class="row two"><div class="cell"><div class="k">المجموع</div><div class="v">' + num(tot) + '</div></div><div class="cell"><div class="k">عدد العمليات</div><div class="v"><span class="num">' + list.length + '</span></div></div></div></div>';
     if (!list.length) h += '<div class="empty">' + ico('check') + '<b>ما أحد عليه لك شي</b><p>لما تسجل مصروف وتفعل «اشتريته لناس وبيرجعون لي الفلوس»، يطلع هنا.</p></div>';
     else h += '<p class="hint" style="margin:0">اضغط «تم الاستلام» وحدد كيف رجعوا لك الفلوس: كاش أو لحساب. و«رسالة تذكير» تجهز لك نص تبعثه لهم.</p>';
-    if (late.length) h += '<section class="sec"><h2>متأخرة <small class="late">٧ أيام فأكثر</small></h2><div class="dbox">' + late.map(function(e){ return owedRowHTML(e, today); }).join('') + '</div></section>';
-    if (fresh.length) h += '<section class="sec"><h2>جديدة</h2><div class="dbox">' + fresh.map(function(e){ return owedRowHTML(e, today); }).join('') + '</div></section>';
+    if (late.length) h += '<section class="sec"><h2>متأخرة <small class="late">٧ أيام فأكثر</small></h2><div class="dbox owedbox late">' + late.map(function(e){ return owedRowHTML(e, today); }).join('') + '</div></section>';
+    if (fresh.length) h += '<section class="sec"><h2>جديدة</h2><div class="dbox owedbox">' + fresh.map(function(e){ return owedRowHTML(e, today); }).join('') + '</div></section>';
     var done = state.entries.filter(function(e){ return e.type === 'exp' && e.owed && e.repaid; }).sort(function(a, b){ var x = a.repaidAt || a.date, y = b.repaidAt || b.date; return x < y ? 1 : (x > y ? -1 : 0); }).slice(0, 10);
     if (done.length) h += '<section class="sec"><h2>آخر اللي رجعوا لك</h2><div class="dbox">' + done.map(function(e){ return repaidRowHTML(e, today); }).join('') + '</div></section>';
     $('#v-owed').innerHTML = h;
@@ -946,13 +954,14 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function itemHTML(e){
     var c = catOf(e), isDep = e.type === 'dep';
-    var h = '<button class="item" data-act="item" data-id="' + esc(e.id) + '" aria-expanded="' + (state.sel === e.id) + '">' + tile(c)
+    var ow = e.owed && !e.repaid;
+    var h = '<button class="item' + (ow ? ' owed' : '') + '" data-act="item" data-id="' + esc(e.id) + '" aria-expanded="' + (state.sel === e.id) + '">' + tile(c)
       + '<span class="meta"><b>' + c.n + '</b><span class="m2">' + (e.owed ? '<span class="tag">' + (e.repaid ? 'رجعوا لي' + (e.repaidTo ? ' ' + (e.repaidTo === 'cash' ? 'كاش' : wname(e.repaidTo)) : '') : 'لناس') + '</span>' : '') + wcHTML(e) + (e.note ? '<span class="nt">' + esc(e.note) + '</span>' : '') + '</span></span>'
       + '<span class="amt-x"><span class="' + (isDep ? 'amt-in' : 'amt-out') + '"><span class="num">' + (isDep ? '+' : '−') + fmt(e.amount) + '</span></span>' + timeHTML(e) + '</span></button>';
-    if (e.owed && !e.repaid && state.sel !== e.id) h += '<div class="inl"><button class="mini" data-act="repay" data-id="' + esc(e.id) + '">' + ico('check') + 'تم الاستلام</button></div>';
+    if (e.owed && !e.repaid && state.sel !== e.id) h += '<div class="inl ow"><button class="mini" data-act="repay" data-id="' + esc(e.id) + '">' + ico('check') + 'تم الاستلام</button></div>';
     if (state.sel === e.id) {
-      if (state.confirmDel === e.id) h += '<div class="acts"><button data-act="cancel">إلغاء</button><button class="danger" data-act="del" data-id="' + esc(e.id) + '">تأكيد الحذف</button></div>';
-      else h += '<div class="acts"><button data-act="edit" data-id="' + esc(e.id) + '">' + ico('edit') + 'تعديل</button>'
+      if (state.confirmDel === e.id) h += '<div class="acts' + (ow ? ' ow' : '') + '"><button data-act="cancel">إلغاء</button><button class="danger" data-act="del" data-id="' + esc(e.id) + '">تأكيد الحذف</button></div>';
+      else h += '<div class="acts' + (ow ? ' ow' : '') + '"><button data-act="edit" data-id="' + esc(e.id) + '">' + ico('edit') + 'تعديل</button>'
         + (e.owed && !e.repaid ? '<button class="ok" data-act="repay" data-id="' + esc(e.id) + '">' + ico('check') + 'استلمت</button>' : '')
         + '<button data-act="askdel" data-id="' + esc(e.id) + '">' + ico('trash') + 'حذف</button></div>';
     }
