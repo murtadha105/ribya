@@ -508,6 +508,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     <div class="chips" style="margin-top:8px"><button type="button" class="chip" data-act="rpall">الباقي كله</button></div>
     <label class="f" for="rpDate">تاريخ الاستلام</label>
     <input class="txt" id="rpDate" type="date">
+    <p class="hint" id="rpExtra" style="margin:8px 0 0"></p>
     <p class="err" id="rpErr" role="alert"></p>
     <label class="f">وين انضافت الفلوس؟ (اضغط لحفظ الاستلام)</label>
     <div class="rp" id="rpOpts"></div>
@@ -795,7 +796,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var rc = recv(e); if (!rc.length) return '';
     return '<p class="rcl">' + rc.map(function(x){ return 'استلمت ' + fmt(x.amount) + ' د.ب ' + esc(toLabel(x.to)) + ' · ' + dayLabel(x.date, today); }).join('<br>') + '</p>';
   }
-  function cleanRc(a){ return (Array.isArray(a) ? a : []).filter(function(x){ return x && x.amount > 0; }).map(function(x){ return { id: String(x.id || ''), amount: Number(x.amount) || 0, to: x.to === 'cash' ? 'cash' : (x.to === 'w2' ? 'w2' : 'w1'), date: String(x.date || '') }; }); }
+  function cleanRc(a){ return (Array.isArray(a) ? a : []).filter(function(x){ return x && x.amount > 0; }).map(function(x){ return { id: String(x.id || ''), amount: Number(x.amount) || 0, to: x.to === 'cash' ? 'cash' : (x.to === 'w2' ? 'w2' : 'w1'), date: String(x.date || ''), tip: String(x.tip || '') }; }); }
   function toBody(e){ return { kind: 'entry', due: e.due || '', receipts: cleanRc(e.receipts), type: e.type, amount: e.amount, cat: e.cat, src: e.src || '', owed: !!e.owed, repaid: !!e.repaid, repaidTo: e.repaidTo || '', repaidAt: e.repaidAt || '', repayDep: e.repayDep || '', wallet: wal(e), card: e.card || '', note: e.note, date: e.date, ts: e.ts }; }
   function saveEntry(e){ if (state.mode === 'db') return state.col.doc(e.id).set(toBody(e)); state.entries.push(e); lsSave(); render(); return Promise.resolve(); }
   function updateEntry(e){ if (state.mode === 'db') return state.col.doc(e.id).set(toBody(e)); state.entries = state.entries.map(function(x){ return x.id === e.id ? e : x; }); lsSave(); render(); return Promise.resolve(); }
@@ -810,31 +811,36 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     state.repayId = id; var L = left(e), G = got(e);
     $('#rpInfo').textContent = e.note || 'بدون ملاحظة';
     $('#rpSum').innerHTML = '<div><span>المبلغ الكلي</span><b>' + fmt(e.amount) + '</b></div>' + (G ? '<div><span>استلمت قبل</span><b>' + fmt(G) + '</b></div>' : '') + '<div class="big"><span>الباقي عليهم</span><b>' + fmt(L) + '</b></div>';
-    $('#rpAmt').value = (L / 1000).toFixed(3).replace(/\.?0+$/, ''); $('#rpDate').value = ymd(new Date()); $('#rpDate').max = ymd(new Date()); $('#rpErr').textContent = '';
+    $('#rpAmt').value = (L / 1000).toFixed(3).replace(/\.?0+$/, ''); $('#rpDate').value = ymd(new Date()); $('#rpDate').max = ymd(new Date()); $('#rpErr').textContent = ''; rpExtraHint();
     $('#rpOpts').innerHTML = [['cash', 'محفظة الكاش', 'تنضاف لمحفظة الكاش'], ['w1', wname('w1'), 'تنضاف لهذا الحساب'], ['w2', wname('w2'), 'تنضاف لهذا الحساب']].map(function(o){
       return '<button type="button" class="rpb" data-rto="' + o[0] + '">' + (o[0] === 'cash' ? noteImg('l') : '<img class="bk" src="' + BANK[o[0]] + '" alt="">') + '<span class="meta"><b>' + esc(o[1]) + '</b><span>' + o[2] + '</span></span></button>';
     }).join('');
     showScrim('#repayScrim'); setTimeout(function(){ $('#rpAmt').focus(); $('#rpAmt').select(); }, 60);
   }
+  function rpExtraHint(){
+    var e = state.entries.filter(function(x){ return x.id === state.repayId; })[0]; if (!e) return;
+    var f = parseAmount($('#rpAmt').value), L = left(e);
+    $('#rpExtra').textContent = (!isNaN(f) && f > L) ? 'الزيادة ' + fmt(f - L) + ' د.ب تنسجل كإيداع مستقل باسم «إكرامية»، والباقي عليهم ' + fmt(L) + ' يتسدد.' : 'لو عطوك زيادة (إكرامية) اكتب المبلغ الكامل اللي استلمته، والزيادة تنسجل لحالها.';
+  }
   function submitRepay(to){
     var e = state.entries.filter(function(x){ return x.id === state.repayId; })[0]; if (!e || e.repaid) { closeAll(); return; }
     var f = parseAmount($('#rpAmt').value), L = left(e), d = $('#rpDate').value || ymd(new Date());
     if (isNaN(f)) { $('#rpErr').textContent = 'اكتب المبلغ اللي استلمته، مثل 5.000'; $('#rpAmt').focus(); return; }
-    if (f > L) { $('#rpErr').textContent = 'المبلغ أكبر من الباقي عليهم (' + fmt(L) + ' د.ب)'; $('#rpAmt').focus(); return; }
     if (d > ymd(new Date())) { $('#rpErr').textContent = 'تاريخ الاستلام ما يكون بالمستقبل'; return; }
     closeAll(); repay(e.id, to, f, d);
   }
   function repay(id, to, amt, date){
     var e = state.entries.filter(function(x){ return x.id === id; })[0]; if (!e || e.repaid) return;
     to = (to === 'cash' || to === 'w2') ? to : 'w1';
-    amt = Math.min(amt || left(e), left(e)); if (!(amt > 0)) return;
+    amt = amt || left(e); var extra = Math.max(0, amt - left(e)); amt = Math.min(amt, left(e)); if (!(amt > 0)) return;
     date = date || ymd(new Date());
     var dep = { id: newId(), type: 'dep', amount: amt, cat: 'dep', src: 'refund', wallet: to, card: to === 'cash' ? 'cash' : 'transfer', owed: false, repaid: false, note: ('رد: ' + (e.note || '')).slice(0, 60), date: date, ts: Date.now() };
     var upd = {}; for (var k in e) upd[k] = e[k];
-    upd.receipts = recv(e).concat([{ id: dep.id, amount: amt, to: to, date: date }]); upd.repaidTo = ''; upd.repaidAt = ''; upd.repayDep = '';
+    var tipDep = extra > 0 ? { id: newId(), type: 'dep', amount: extra, cat: 'dep', src: 'other', wallet: to, card: dep.card, owed: false, repaid: false, note: ('إكرامية: ' + (e.note || '')).slice(0, 60), date: date, ts: Date.now() } : null;
+    upd.receipts = recv(e).concat([{ id: dep.id, amount: amt, to: to, date: date, tip: tipDep ? tipDep.id : '' }]); upd.repaidTo = ''; upd.repaidAt = ''; upd.repayDep = '';
     var done = got(upd) >= upd.amount; upd.repaid = done;
-    var msg = (to === 'cash' ? 'انضافت لمحفظة الكاش' : 'انضافت لحساب ' + wname(to)) + (done ? ' · خلص المبلغ كله' : ' · باقي ' + fmt(upd.amount - got(upd)) + ' د.ب');
-    updateEntry(upd).then(function(){ return saveEntry(dep); }).then(function(){ toast(msg); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
+    var msg = (to === 'cash' ? 'انضافت لمحفظة الكاش' : 'انضافت لحساب ' + wname(to)) + (done ? ' · خلص المبلغ كله' : ' · باقي ' + fmt(upd.amount - got(upd)) + ' د.ب') + (tipDep ? ' · وإكرامية ' + fmt(extra) : '');
+    updateEntry(upd).then(function(){ return saveEntry(dep); }).then(function(){ return tipDep ? saveEntry(tipDep) : null; }).then(function(){ toast(msg); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
   }
   function startLocal(err){ state.mode = 'local'; state.loaded = true; state.err = err || ''; lsLoad(); render(); }
   async function initStore(){
@@ -1009,7 +1015,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var rc = recv(e).slice(); if (!rc.length) return;
     var last = rc.pop(), upd = {}; for (var k in e) upd[k] = e[k];
     upd.receipts = rc; upd.repaid = false; upd.repaidTo = ''; upd.repaidAt = ''; upd.repayDep = '';
-    (last.id ? removeEntry(last.id) : Promise.resolve()).then(function(){ return updateEntry(upd); }).then(function(){ toast('تم التراجع عن آخر استلام'); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
+    (last.id ? removeEntry(last.id) : Promise.resolve()).then(function(){ return last.tip ? removeEntry(last.tip) : null; }).then(function(){ return updateEntry(upd); }).then(function(){ toast('تم التراجع عن آخر استلام'); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
   }
   function itemHTML(e){
     var c = catOf(e), isDep = e.type === 'dep';
@@ -1381,7 +1387,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     else if (a === 'owedback') go(state.prevTab && state.prevTab !== 'owed' ? state.prevTab : 'home');
     else if (a === 'remind') openRemind(t.dataset.id);
     else if (a === 'undorepay') undoRepay(t.dataset.id);
-    else if (a === 'rpall') { var re = state.entries.filter(function(x){ return x.id === state.repayId; })[0]; if (re) $('#rpAmt').value = (left(re) / 1000).toFixed(3).replace(/\.?0+$/, ''); }
+    else if (a === 'rpall') { var re = state.entries.filter(function(x){ return x.id === state.repayId; })[0]; if (re) $('#rpAmt').value = (left(re) / 1000).toFixed(3).replace(/\.?0+$/, ''); rpExtraHint(); }
     else if (a === 'rmcopy') { var rt = $('#rmText'); rt.select(); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(rt.value) : Promise.reject()).then(function(){ toast('اننسخت الرسالة'); }, function(){ try { document.execCommand('copy'); toast('اننسخت الرسالة'); } catch (x) { toast('حدد النص وانسخه'); } }); }
     else if (a === 'rmshare') { if (navigator.share) navigator.share({ text: $('#rmText').value }).catch(function(){}); }
     else if (a === 'spendto') { state.wf = t.dataset.sw; state.pk = 'month'; state.po = 0; go('period'); }
@@ -1415,6 +1421,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   window.addEventListener('hashchange', function(){ go((location.hash || '').replace('#', ''), true); });
   ['#amount', '#budAmount', '#o1', '#o2', '#o3', '#rpAmt'].forEach(bindAmt);
   $('#amount').addEventListener('input', updateFils);
+  $('#rpAmt').addEventListener('input', rpExtraHint);
   $('#owed').addEventListener('change', function(){ updateNotePh(); syncDue(); });
   $('#q').addEventListener('input', function(){ state.q = this.value; state.limit = 40; renderLedger(); });
 
