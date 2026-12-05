@@ -1006,7 +1006,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       h += '<div class="empty">' + ico('wallet') + '<b>ما فيه مصروفات في هذي الفترة</b><p>جرب فترة ثانية من الأزرار فوق.</p></div>';
     } else {
       h += '<div class="tot"><span class="tl">إجمالي ما صرفته</span><span class="tv"><span class="num">' + fmt(tot) + '</span><small>د.ب</small></span></div>';
-      h += '<div class="strip"><div class="row two"><div class="cell"><div class="k">عدد العمليات</div><div class="v"><span class="num">' + list.length + '</span></div></div><div class="cell"><div class="k">بدون اللي لناس</div><div class="v">' + num(tot - owedS) + '</div></div></div></div>';
+      h += '<div class="strip"><div class="row two"><div class="cell"><div class="k">عدد العمليات</div><div class="v"><span class="num">' + list.length + '</span></div></div><div class="cell"><div class="k">مصروفي بدون اللي لناس</div><div class="v">' + num(tot - owedS) + '</div></div></div></div>';
       if (owedS) {
         h += '<div class="net"><span class="tl">صافي ما صرفته من جيبك الحين</span><span class="tv"><span class="num">' + fmt(tot - gotS) + '</span> <small>د.ب</small></span></div>'
           + '<div class="strip"><div class="cmp"><div class="l"><span>منها لناس</span><span>' + num(owedS) + '</span></div><div class="l"><span>استلمت منهم</span><span>' + num(gotS) + '</span></div><div class="l"><span>باقي عندهم</span><span>' + num(owedS - gotS) + '</span></div><div class="l"><span>صافيك لو رجعوا الباقي كله</span><span>' + num(tot - owedS) + '</span></div></div></div>'
@@ -1020,10 +1020,10 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
           + '<div class="crow"><span>نسبتها من الإجمالي</span><b>' + pc + '%</b></div>'
           + cards.map(function(c){ return '<div class="crow"><span>' + cardName(c.k === 'none' ? '' : c.k) + '</span><b>' + fmt(c.v) + '</b></div>'; }).join('') + '</div>';
       }).join('') + '</section>';
-      var byCat = {}; list.forEach(function(e){ byCat[e.cat] = (byCat[e.cat] || 0) + e.amount; });
+      var byCat = {}, catT = 0; list.forEach(function(e){ if (e.owed) return; byCat[e.cat] = (byCat[e.cat] || 0) + e.amount; catT += e.amount; });
       var cats = Object.keys(byCat).map(function(k){ return { k: k, v: byCat[k] }; }).sort(function(a, b){ return b.v - a.v; });
-      h += '<section class="sec"><h2>حسب الفئة</h2>' + cats.map(function(c){
-        var cat = CATS.filter(function(x){ return x.k === c.k; })[0] || CATS[CATS.length - 1], pc = Math.round(c.v / tot * 100);
+      h += '<section class="sec"><h2>حسب الفئة' + (owedS ? ' <small>(بدون اللي لناس)</small>' : '') + '</h2>' + cats.map(function(c){
+        var cat = CATS.filter(function(x){ return x.k === c.k; })[0] || CATS[CATS.length - 1], pc = Math.round(c.v / catT * 100);
         return '<div class="cat"><div class="r"><span class="nm">' + tile(cat, true) + cat.n + '</span><span>' + num(c.v) + ' <small style="color:var(--muted)">(' + pc + '%)</small></span></div><div class="t"><i style="width:' + pc + '%;background:var(' + cat.c + ')"></i></div></div>';
       }).join('') + '</section>';
     }
@@ -1169,16 +1169,16 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
 
   var FILTERS = [['all', 'الكل'], ['exp', 'مصروفات'], ['dep', 'إيداعات'], ['owed', 'لناس'], ['tip', 'إكراميات']];
   function openSum(){
-    var list = state.sumList || [], sx = 0, sd = 0, big = 0, nx = 0, w = { w1: { x: 0, d: 0 }, w2: { x: 0, d: 0 }, cash: { x: 0, d: 0 } };
-    list.forEach(function(e){ if (e.type === 'dep') { sd += e.amount; w[wal(e)].d += e.amount; } else { sx += e.amount; nx++; w[wal(e)].x += e.amount; if (e.amount > big) big = e.amount; } });
+    var list = state.sumList || [], sx = 0, sd = 0, big = 0, nx = 0, so = 0, sol = 0, sr = 0, w = { w1: { x: 0, d: 0 }, w2: { x: 0, d: 0 }, cash: { x: 0, d: 0 } };
+    list.forEach(function(e){ if (e.type === 'dep') { if (e.src === 'refund') sr += e.amount; else sd += e.amount; w[wal(e)].d += e.amount; } else { w[wal(e)].x += e.amount; if (e.owed) { so += e.amount; sol += left(e); } else { sx += e.amount; nx++; if (e.amount > big) big = e.amount; } } });
     var r = compute(), q = [], fl = FILTERS.filter(function(f){ return f[0] === state.filter; })[0];
     if (state.filter !== 'all' && fl) q.push(fl[1]); if (state.wf !== 'all') q.push(wname(state.wf)); if (state.q.trim()) q.push('بحث: ' + state.q.trim());
     var h = '<p class="hint" style="margin:0 0 6px">' + (q.length ? 'حسب: ' + esc(q.join(' · ')) : 'كل المعاملات') + '</p>';
-    h += '<div class="srow"><span>المصروف</span><b>' + fmt(sx) + ' د.ب</b></div><div class="srow"><span>الإيداع</span><b>' + fmt(sd) + ' د.ب</b></div>'
-      + '<div class="srow big"><span>الصافي (إيداع − مصروف)</span><b>' + (sd - sx < 0 ? '−' : '') + fmt(Math.abs(sd - sx)) + ' د.ب</b></div>'
+    h += '<div class="srow"><span>مصروفي (بدون اللي لناس)</span><b>' + fmt(sx) + ' د.ب</b></div>' + (so ? '<div class="srow"><span>اشتريته لناس</span><b>' + fmt(so) + ' د.ب</b></div><div class="srow"><span>باقي عندهم منها</span><b>' + fmt(sol) + ' د.ب</b></div>' : '') + '<div class="srow"><span>الإيداع (بدون رد فلوس)</span><b>' + fmt(sd) + ' د.ب</b></div>' + (sr ? '<div class="srow"><span>فلوس رجعت لك من ناس</span><b>' + fmt(sr) + ' د.ب</b></div>' : '')
+      + '<div class="srow big"><span>الصافي (إيداع − مصروفي)</span><b>' + (sd - sx < 0 ? '−' : '') + fmt(Math.abs(sd - sx)) + ' د.ب</b></div>'
       + '<div class="srow"><span>عدد العمليات</span><b>' + list.length + '</b></div>'
       + (nx ? '<div class="srow"><span>متوسط المصروف الواحد</span><b>' + fmt(Math.round(sx / nx)) + ' د.ب</b></div><div class="srow"><span>أكبر مصروف</span><b>' + fmt(big) + ' د.ب</b></div>' : '');
-    h += '<h4 style="margin:14px 0 2px">حسب المحفظة</h4>' + ['w1', 'w2', 'cash'].filter(function(k){ return w[k].x || w[k].d; }).map(function(k){
+    h += '<h4 style="margin:14px 0 2px">حسب المحفظة (كل اللي خرج)</h4>' + ['w1', 'w2', 'cash'].filter(function(k){ return w[k].x || w[k].d; }).map(function(k){
       return '<div class="srow"><span>' + esc(wname(k)) + '</span><b>−' + fmt(w[k].x) + ' / +' + fmt(w[k].d) + '</b></div>'; }).join('');
     h += '<h4 style="margin:14px 0 2px">الرصيد الحالي</h4>' + ['w1', 'w2', 'cash'].map(function(k){ return '<div class="srow"><span>' + esc(wname(k)) + '</span><b>' + fmt(r.bal[k]) + ' د.ب</b></div>'; }).join('');
     $('#sumBody').innerHTML = h; showScrim('#sumScrim');
@@ -1197,10 +1197,10 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       if (q && (e.note + ' ' + catOf(e).n + ' ' + wname(wal(e)) + ' ' + cardName(e.card) + ' ' + fmt(e.amount)).toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).sort(sortEntries);
-    var sx = 0, sd = 0; list.forEach(function(e){ if (e.type === 'dep') sd += e.amount; else sx += e.amount; });
+    var sx = 0, sd = 0, so = 0; list.forEach(function(e){ if (e.type === 'dep') { if (e.src !== 'refund') sd += e.amount; } else if (e.owed) so += e.amount; else sx += e.amount; });
     var ol = state.filter === 'owed' ? '<button class="link" data-tab="owed">فتح قسم المستحقات والتذكير</button>' : '';
     state.sumList = list;
-    $('#sumline').innerHTML = ol + (list.length ? '<button type="button" class="sumbar" data-act="sumdetail" aria-haspopup="dialog"><span class="sc"><span class="k">مصروف</span><span class="v">' + fmt(sx) + '</span></span><span class="sc d"><span class="k">إيداع</span><span class="v">' + fmt(sd) + '</span></span><span class="sc"><span class="k">العمليات</span><span class="v">' + list.length + '</span></span><span class="go">اضغط للتفاصيل ' + ico('left') + '</span></button>' : '');
+    $('#sumline').innerHTML = ol + (list.length ? '<button type="button" class="sumbar" data-act="sumdetail" aria-haspopup="dialog"><span class="sc"><span class="k">' + (state.filter === 'owed' ? 'لناس' : 'مصروفي') + '</span><span class="v">' + fmt(state.filter === 'owed' ? so : sx) + '</span></span><span class="sc d"><span class="k">إيداع</span><span class="v">' + fmt(sd) + '</span></span><span class="sc"><span class="k">العمليات</span><span class="v">' + list.length + '</span></span><span class="go">اضغط للتفاصيل ' + ico('left') + '</span></button>' : '');
     var h = list.length ? groupedHTML(list, r, state.limit) : emptyHTML(state.entries.length > 0);
     if (list.length > state.limit) h += '<button class="more" data-act="more">عرض الأقدم</button>';
     $('#ledgerList').innerHTML = h;
