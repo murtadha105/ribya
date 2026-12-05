@@ -19,7 +19,7 @@
   --btn-out:#C8102E; --btn-in:#0B7F72; --on-btn:#FFFFFF;
   --good:#087062; --warn:#9A5A00; --bad:#C8102E; --accent:#2F5BD3;
   --c-food:#D9482B; --c-coffee:#8E5A2B; --c-fuel:#2F6FEB; --c-bills:#6A4CD8;
-  --c-shop:#C72E85; --c-fun:#0B8F78; --c-health:#D07A12; --c-barber:#0A7C90; --w1:#5B2E91; --w2:#4FA800; --c-other:#66718C; --c-in:#0B7F72;
+  --c-shop:#C72E85; --c-fun:#0B8F78; --c-health:#D07A12; --c-barber:#0A7C90; --w1:#5B2E91; --w2:#4FA800; --c-other:#66718C; --c-in:#0B7F72; --c-tip:#A15C00;
   --f-display:'Baloo Bhaijaan 2','Tajawal',system-ui,sans-serif;
   --f-body:'Tajawal',system-ui,-apple-system,'Segoe UI',sans-serif;
   --rail:84px; --bar:76px;
@@ -29,7 +29,7 @@
     --bg:#0C1220; --surface:#151E33; --ink:#EDF0F8; --muted:#9AA6C0; --line:#25304C; --soft:#1B2540;
     --hero:#1B2B55; --good:#35D0B6; --warn:#F2B64A; --bad:#FF7487; --accent:#8CA8FF;
     --c-food:#FF8A6B; --c-coffee:#D6995A; --c-fuel:#6FA6FF; --c-bills:#A692FF;
-    --c-shop:#FF7FC0; --c-fun:#35D0B6; --c-health:#F2A24A; --c-barber:#4FC3D9; --w1:#A57BE6; --w2:#7BD900; --c-other:#9AA6C2; --c-in:#35D0B6;
+    --c-shop:#FF7FC0; --c-fun:#35D0B6; --c-health:#F2A24A; --c-barber:#4FC3D9; --w1:#A57BE6; --w2:#7BD900; --c-other:#9AA6C2; --c-in:#35D0B6; --c-tip:#FFC24B;
     color-scheme:dark;
   }
 }
@@ -37,7 +37,7 @@
   --bg:#0C1220; --surface:#151E33; --ink:#EDF0F8; --muted:#9AA6C0; --line:#25304C; --soft:#1B2540;
   --hero:#1B2B55; --good:#35D0B6; --warn:#F2B64A; --bad:#FF7487; --accent:#8CA8FF;
   --c-food:#FF8A6B; --c-coffee:#D6995A; --c-fuel:#6FA6FF; --c-bills:#A692FF;
-  --c-shop:#FF7FC0; --c-fun:#35D0B6; --c-health:#F2A24A; --c-barber:#4FC3D9; --w1:#A57BE6; --w2:#7BD900; --c-other:#9AA6C2; --c-in:#35D0B6;
+  --c-shop:#FF7FC0; --c-fun:#35D0B6; --c-health:#F2A24A; --c-barber:#4FC3D9; --w1:#A57BE6; --w2:#7BD900; --c-other:#9AA6C2; --c-in:#35D0B6; --c-tip:#FFC24B;
   color-scheme:dark;
 }
 #splash{position:fixed;inset:0;z-index:100;background:#14213D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity .45s ease}
@@ -656,6 +656,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     finger:'<path d="M7 10a5 5 0 0 1 10 0v1M5 14v-4a7 7 0 0 1 14 0v1M9 21c1-2 1.5-4 1.5-6a1.5 1.5 0 0 1 3 0c0 3-.5 5-1.5 7M6 17c.7-1.5 1-3 1-4.5M17 13.5c0 3-.5 5-1.5 7.5"/>',
     scissors:'<circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 8l11.3 9M8.2 16l11.3-9"/>',
     bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/>',
+    gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
     bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     card:'<path d="M3 7h18v11H3zM3 11h18M7 15h3"/>',
     bank:'<path d="M4 10l8-5 8 5M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>',
@@ -674,7 +675,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   var DEP_SRC = [
     {k:'benefit',n:'فوري+ / بنفت',i:'benefit',c:'--c-in'}, {k:'salary',n:'راتب',i:'salary',c:'--c-in'},
     {k:'cash',n:'كاش',i:'cash',c:'--c-in'}, {k:'refund',n:'رد فلوس',i:'refund',c:'--c-in'},
-    {k:'other',n:'أخرى',i:'wallet',c:'--c-in'}
+    {k:'tip',n:'إكرامية',i:'gift',c:'--c-tip'}, {k:'other',n:'أخرى',i:'wallet',c:'--c-in'}
   ];
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -705,7 +706,9 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function bindAmt(id){ var el = $(id); el.setAttribute('maxlength', '10'); el.setAttribute('autocomplete', 'off'); el.addEventListener('input', function(){ var c = cleanAmt(el.value); if (c !== el.value) el.value = c; }); }
   function srcKey(k){ return k === 'fawri' ? 'benefit' : k; }
+  function isTip(e){ return e.type === 'dep' && (e.src === 'tip' || (e.src === 'other' && /^إكرامية/.test(e.note || ''))); }
   function catOf(e){
+    if (isTip(e)) return DEP_SRC.filter(function(x){ return x.k === 'tip'; })[0];
     if (e.type === 'dep') return DEP_SRC.filter(function(s){ return s.k === srcKey(e.src); })[0] || DEP;
     return CATS.filter(function(c){ return c.k === e.cat; })[0] || CATS[CATS.length - 1];
   }
@@ -836,7 +839,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     date = date || ymd(new Date());
     var dep = { id: newId(), type: 'dep', amount: amt, cat: 'dep', src: 'refund', wallet: to, card: to === 'cash' ? 'cash' : 'transfer', owed: false, repaid: false, note: ('رد: ' + (e.note || '')).slice(0, 60), date: date, ts: Date.now() };
     var upd = {}; for (var k in e) upd[k] = e[k];
-    var tipDep = extra > 0 ? { id: newId(), type: 'dep', amount: extra, cat: 'dep', src: 'other', wallet: to, card: dep.card, owed: false, repaid: false, note: ('إكرامية: ' + (e.note || '')).slice(0, 60), date: date, ts: Date.now() } : null;
+    var tipDep = extra > 0 ? { id: newId(), type: 'dep', amount: extra, cat: 'dep', src: 'tip', wallet: to, card: dep.card, owed: false, repaid: false, note: ('إكرامية: ' + (e.note || '')).slice(0, 60), date: date, ts: Date.now() } : null;
     upd.receipts = recv(e).concat([{ id: dep.id, amount: amt, to: to, date: date, tip: tipDep ? tipDep.id : '' }]); upd.repaidTo = ''; upd.repaidAt = ''; upd.repayDep = '';
     var done = got(upd) >= upd.amount; upd.repaid = done;
     var msg = (to === 'cash' ? 'انضافت لمحفظة الكاش' : 'انضافت لحساب ' + wname(to)) + (done ? ' · خلص المبلغ كله' : ' · باقي ' + fmt(upd.amount - got(upd)) + ' د.ب') + (tipDep ? ' · وإكرامية ' + fmt(extra) : '');
@@ -1134,16 +1137,17 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     return h + '</div>';
   }
 
-  var FILTERS = [['all', 'الكل'], ['exp', 'مصروفات'], ['dep', 'إيداعات'], ['owed', 'لناس']];
+  var FILTERS = [['all', 'الكل'], ['exp', 'مصروفات'], ['dep', 'إيداعات'], ['owed', 'لناس'], ['tip', 'إكراميات']];
   function renderLedger(){
     var r = compute();
-    $('#filters').innerHTML = FILTERS.map(function(f){ return '<button class="fchip" data-filter="' + f[0] + '" aria-pressed="' + (state.filter === f[0]) + '">' + f[1] + '</button>'; }).join('');
+    $('#filters').innerHTML = FILTERS.map(function(f){ return '<button class="fchip" data-filter="' + f[0] + '" aria-pressed="' + (state.filter === f[0]) + '">' + (f[0] === 'tip' ? ico('gift') : '') + f[1] + '</button>'; }).join('');
     $('#wfilters').innerHTML = bankSwitch(r, true);
     var q = state.q.trim().toLowerCase();
     var list = state.entries.filter(function(e){
       if (state.filter === 'exp' && e.type !== 'exp') return false;
       if (state.filter === 'dep' && e.type !== 'dep') return false;
       if (state.filter === 'owed' && !(e.owed && !e.repaid)) return false;
+      if (state.filter === 'tip' && !isTip(e)) return false;
       if (state.wf !== 'all' && wal(e) !== state.wf) return false;
       if (q && (e.note + ' ' + catOf(e).n + ' ' + wname(wal(e)) + ' ' + cardName(e.card) + ' ' + fmt(e.amount)).toLowerCase().indexOf(q) < 0) return false;
       return true;
