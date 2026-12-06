@@ -189,6 +189,9 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .sumbar .go svg{width:14px;height:14px}
 .sumbar:active .sc{filter:brightness(.97)}
 .item small.bal{color:var(--muted)}
+.dr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}
+.dr label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+.dr .txt{margin-top:0;min-height:48px}
 .srow{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.95rem}
 .srow b{font-variant-numeric:tabular-nums}
 .srow.big{font-size:1.1rem;font-weight:800}
@@ -987,7 +990,11 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     if (done.length) h += '<section class="sec"><h2>آخر اللي رجعوا لك</h2><div class="dbox">' + done.map(function(e){ return repaidRowHTML(e, today); }).join('') + '</div></section>';
     $('#v-owed').innerHTML = h;
   }
-  var SR = [['all', 'الكل'], ['year', 'هذه السنة'], ['month', 'هذا الشهر'], ['week', 'هذا الأسبوع'], ['day', 'اليوم']];
+  var SR = [['all', 'الكل'], ['year', 'هذه السنة'], ['month', 'هذا الشهر'], ['week', 'هذا الأسبوع'], ['day', 'اليوم'], ['custom', 'حدد التاريخ']];
+  function spendRange(){
+    if (state.sr === 'custom') { var a = state.sFrom || ymd(new Date()).slice(0, 7) + '-01', b = state.sTo || ymd(new Date()); return a <= b ? [a, b] : [b, a]; }
+    return [spendFrom(state.sr), '9999-99-99'];
+  }
   function spendFrom(k){
     var now = new Date(), t = ymd(now);
     if (k === 'year') return t.slice(0, 4) + '-01-01';
@@ -997,15 +1004,16 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     return '0000-00-00';
   }
   function renderSpend(){
-    var from = spendFrom(state.sr), list = state.entries.filter(function(e){ return e.type === 'exp' && e.date >= from; });
+    var rg = spendRange(), list = state.entries.filter(function(e){ return e.type === 'exp' && e.date >= rg[0] && e.date <= rg[1]; });
     var sp = spendBy(list), tot = sp.tot, owedS = 0, gotS = 0, i;
     list.forEach(function(e){ if (e.owed) { owedS += e.amount; gotS += got(e); } });
     var h = '<button class="link back" data-act="owedback">' + ico('right') + 'رجوع</button><h2 class="vt">إجمالي المصروفات</h2>';
     h += '<div class="filters" role="group" aria-label="الفترة">' + SR.map(function(x){ return '<button class="fchip" data-sr="' + x[0] + '" aria-pressed="' + (state.sr === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (state.sr === 'custom') h += '<div class="dr"><label>من<input class="txt" type="date" id="sFrom" value="' + rg[0] + '"></label><label>إلى<input class="txt" type="date" id="sTo" value="' + rg[1] + '"></label></div>';
     if (!tot) {
-      h += '<div class="empty">' + ico('wallet') + '<b>ما فيه مصروفات في هذي الفترة</b><p>جرب فترة ثانية من الأزرار فوق.</p></div>';
+      h += '<div class="empty">' + ico('wallet') + '<b>ما فيه مصروفات في هذي الفترة</b><p>جرب فترة ثانية أو غيّر التاريخ.</p></div>';
     } else {
-      h += '<div class="tot"><span class="tl">إجمالي ما صرفته</span><span class="tv"><span class="num">' + fmt(tot) + '</span><small>د.ب</small></span></div>';
+      h += '<div class="tot"><span class="tl">إجمالي ما صرفته' + (state.sr === 'custom' ? ' (' + dayLabel(rg[0], ymd(new Date())) + ' ← ' + dayLabel(rg[1], ymd(new Date())) + ')' : '') + '</span><span class="tv"><span class="num">' + fmt(tot) + '</span><small>د.ب</small></span></div>';
       h += '<div class="strip"><div class="row two"><div class="cell"><div class="k">عدد العمليات</div><div class="v"><span class="num">' + list.length + '</span></div></div><div class="cell"><div class="k">مصروفي بدون اللي لناس</div><div class="v">' + num(tot - owedS) + '</div></div></div></div>';
       if (owedS) {
         h += '<div class="net"><span class="tl">صافي ما صرفته من جيبك الحين</span><span class="tv"><span class="num">' + fmt(tot - gotS) + '</span> <small>د.ب</small></span></div>'
@@ -1472,6 +1480,12 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   window.addEventListener('hashchange', function(){ go((location.hash || '').replace('#', ''), true); });
   ['#amount', '#budAmount', '#o1', '#o2', '#o3', '#rpAmt'].forEach(bindAmt);
   $('#amount').addEventListener('input', updateFils);
+  document.addEventListener('change', function(ev){
+    var id = ev.target && ev.target.id; if (id !== 'sFrom' && id !== 'sTo') return;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { if (id === 'sFrom') state.sFrom = ev.target.value; else state.sTo = ev.target.value; }
+    var r = spendRange(); state.sFrom = r[0]; state.sTo = r[1]; renderSpend();
+    var el = $('#' + id); if (el) el.focus();
+  });
   $('#rpAmt').addEventListener('input', rpExtraHint);
   $('#owed').addEventListener('change', function(){ updateNotePh(); syncDue(); });
   $('#q').addEventListener('input', function(){ state.q = this.value; state.limit = 40; renderLedger(); });
