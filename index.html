@@ -1035,6 +1035,10 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
         return '<div class="cat"><div class="r"><span class="nm">' + tile(cat, true) + cat.n + '</span><span>' + num(c.v) + ' <small style="color:var(--muted)">(' + pc + '%)</small></span></div><div class="t"><i style="width:' + pc + '%;background:var(' + cat.c + ')"></i></div></div>';
       }).join('') + '</section>';
     }
+    if (state.sr === 'custom') {
+      var rl = state.entries.filter(function(e){ return e.date >= rg[0] && e.date <= rg[1]; }).sort(sortEntries);
+      h += '<section class="sec"><h2>معاملات هذي الفترة <small>(' + rl.length + ')</small></h2>' + (rl.length ? groupedHTML(rl, compute(), 100) + (rl.length > 100 ? '<p class="hint">يعرض أحدث 100 معاملة.</p>' : '') : '<p class="hint">ما فيه معاملات بين هذي التواريخ.</p>') + '</section>';
+    }
     $('#v-spend').innerHTML = h;
   }
   function overdueHTML(){
