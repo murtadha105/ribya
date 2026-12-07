@@ -47,7 +47,7 @@ h1,h2,h3{margin:0;font-weight:700}
 .task[aria-pressed=true] .box{background:var(--ok);border-color:var(--ok);color:#06241a}
 .task .tx{flex:1;min-width:0}.task .tx small{display:block;color:var(--mut);font-size:.8rem}
 .task[aria-pressed=true] .tx b{text-decoration:line-through;opacity:.7}
-.task .go{flex:none;color:var(--gold);font-size:.85rem;padding:8px 6px;border:0;background:none;min-height:44px}
+.task .go{flex:none;min-width:48px;color:var(--gold);font-size:.85rem;padding:8px 6px;border:0;background:none;min-height:44px}
 .ev{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
 .ev:first-child{border-top:0}
 .ev .d{flex:none;min-width:46px;text-align:center;border-radius:12px;background:var(--bg2);padding:6px 4px;font-weight:700;color:var(--gold2)}
@@ -297,7 +297,7 @@ function monthGrid(k){
   h+='<div class="grid" style="margin-top:14px">'+['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(function(d){return '<div class="wd">'+d+'</div>'}).join('');
   var w0=parse(st).getDay();for(var e=0;e<w0;e++)h+='<div class="cell empty"></div>';
   for(var d=0;d<len;d++){var s=add(st,d),cls='cell'+(s===TODAY?' today':'')+(S.fast[s]?' fast':'')+(eventsOf(s).length?' ev1':''),p=doneInfo(s).p,bg=s<=TODAY&&p>0?' style="background:color-mix(in srgb,var(--ok) '+Math.round(10+p*40)+'%,var(--card))"':'';
-    h+='<button class="'+cls+'"'+bg+' data-day="'+s+'" aria-label="'+ar(d+1)+' '+mName(k)+'"><span>'+ar(d+1)+'</span><small>'+ar(parse(s).getDate())+'</small></button>'}
+    h+='<button class="'+cls+'"'+bg+' data-day="'+s+'" aria-label="'+ar(d+1)+' '+mName(k)+(S.fast[s]?' — صمت':'')+(eventsOf(s).length?' — مناسبة':'')+'"><span>'+ar(d+1)+'</span><small>'+ar(parse(s).getDate())+'</small></button>'}
   h+='</div><div class="legend"><span>◆ مناسبة</span><span><span style="color:var(--ok)">●</span> صمتُ</span><span>الرقم الصغير: التاريخ الميلادي</span></div>';
   return h}
 function vCal(){
