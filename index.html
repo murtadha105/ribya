@@ -215,7 +215,7 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .owed-row:first-of-type{border-top:0}
 .mini{border:0;background:var(--btn-in);color:var(--on-btn);border-radius:12px;padding:10px 14px;font-weight:700;white-space:nowrap;min-height:44px}
 .meta .tag{display:inline-flex;color:var(--ink)}
-.meta > .m2{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:.84rem;overflow:visible}
+.meta > .m2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;color:var(--muted);font-size:.84rem;overflow:visible}
 .m2 .nt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wc{display:inline-flex;align-items:center;gap:5px;flex:none;white-space:nowrap}
 .wc em{font-style:normal;padding-inline-start:6px;margin-inline-start:1px;border-inline-start:1px solid var(--line)}
@@ -231,6 +231,7 @@ button.pill:hover{background:rgba(255,255,255,.22)}
 .seg.w button img{border-radius:5px}
 .fchip{display:inline-flex;align-items:center;gap:6px}
 .seg.w button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tag.wv,.meta .tag.wv{background:color-mix(in srgb,var(--bad) 16%,var(--surface))}
 .tag{display:inline-flex;align-items:center;font-size:.76rem;border-radius:6px;padding:0 7px;margin-inline-end:6px;background:color-mix(in srgb,var(--gold) 28%,var(--surface));color:var(--ink)}
 
 .pseg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:12px}
@@ -797,7 +798,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function cardShort(k){ var m = { debit: 'خصم', credit: 'ائتمان', benefit: 'فوري+', transfer: 'تحويل', cash: 'كاش', other: 'أخرى' }; return m[k] || ''; }
   function lastLoad(){ try { var j = JSON.parse(localStorage.getItem('ribya.last') || 'null'); if (j) { state.wallet = j.w === 'w2' ? 'w2' : 'w1'; state.card = j.c || ''; } } catch (e) {} }
   function lastSave(){ try { localStorage.setItem('ribya.last', JSON.stringify({ w: state.wallet, c: state.card })); } catch (e) {} }
-  var BM = null;
+  var BM = null, WV = null;
+  function waiverOf(id){ if (!WV) { WV = {}; state.entries.forEach(function(x){ if (x.waivedId) WV[x.waivedId] = x; }); } return WV[id]; }
   function balOf(id){
     if (!BM) {
       var b = { w1: state.opening || 0, w2: state.opening2 || 0, cash: state.opening3 || 0 }; BM = {};
@@ -1085,7 +1087,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var c = catOf(e), isDep = e.type === 'dep';
     var ow = e.owed && !e.repaid;
     var h = '<button class="item' + (ow ? ' owed' : '') + '" data-act="item" data-id="' + esc(e.id) + '" aria-expanded="' + (state.sel === e.id) + '">' + tile(c)
-      + '<span class="meta"><b>' + c.n + '</b><span class="m2">' + (e.owed ? '<span class="tag">' + (e.repaid ? 'رجعوا لي' : 'لناس') + '</span>' : '') + wcHTML(e) + (e.note ? '<span class="nt">' + esc(e.note) + '</span>' : '') + '</span></span>'
+      + '<span class="meta"><b>' + c.n + '</b><span class="m2">' + (e.owed ? '<span class="tag">' + (e.repaid ? 'رجعوا لي' : 'لناس') + '</span>' : '') + (e.owed && e.waived ? '<span class="tag wv">تنازلت عن ' + fmt(e.waived) + '</span>' : '') + (waiverOf(e.id) ? '<span class="tag wv">تنازل (دفعته من جيبي)</span>' : '') + wcHTML(e) + (e.note ? '<span class="nt">' + esc(e.note) + '</span>' : '') + '</span></span>'
       + '<span class="amt-x"><span class="' + (isDep ? 'amt-in' : 'amt-out') + '"><span class="num">' + (isDep ? '+' : '−') + fmt(e.amount) + '</span></span>' + (ow ? '<small>' + (got(e) ? 'باقي ' + fmt(left(e)) : (e.due ? esc(dueText(e, ymd(new Date()))) : timeHTML(e).replace(/<\/?small>/g, ''))) + '</small>' : timeHTML(e)) + (balOf(e.id) != null ? '<small class="bal">الرصيد ' + fmt(balOf(e.id)) + '</small>' : '') + '</span></button>';
     if (e.owed && !e.repaid && state.sel !== e.id) h += '<div class="inl ow"><button class="mini" data-act="repay" data-id="' + esc(e.id) + '">' + ico('check') + 'استلمت فلوس</button></div>';
     if (state.sel === e.id) {
@@ -1121,7 +1123,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
 
   /* ---------- views ---------- */
   function render(){
-    BM = null;
+    BM = null; WV = null;
     $('#todayChip').textContent = DAYS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MONTHS[new Date().getMonth()];
     var b = $('#banner'); b.hidden = !state.err; b.textContent = state.err;
     renderHome(); renderLedger(); renderPeriod(); renderMore(); renderOwed(); renderSpend(); applyTab();
