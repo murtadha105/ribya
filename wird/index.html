@@ -283,6 +283,7 @@ function streak(){var n=0,s=TODAY;if(!doneInfo(s).n)s=add(s,-1);while(doneInfo(s
 function vToday(){
   var s=TODAY,i=info(s),di=doneInfo(s),nt=nightInfo(s),nx=nightInfo(add(s,1));
   var h='<div class="top"><div class="brand"><img src="icon-192.png" alt="">ورد</div><span class="pill">'+gdate(s)+'</span></div>';
+  if(!S.set.notif&&!S.set.icsDone){h+='<div class="card" style="margin-bottom:12px"><b>فعّل التذكيرات</b><p class="src" style="margin:4px 0 0">لتصلك تنبيهات الفجر والمغرب وصلاة الليل على جوالك.</p><div class="row"><button class="btn sm" data-ics="1">أضفها لتقويم الجوال</button><button class="btn ghost sm" data-go="me">خيارات أخرى</button></div></div>'}
   if(i.m){h+='<div class="hero">'+ringHTML(di.p)+'<div class="mo">'+i.name+' ١٤٤٨هـ'+(i.est?' (تقديري)':'')+'</div><div class="dn">'+ar(i.d)+'</div><div class="sub">من '+ar(i.len)+' يوماً · أنجزت '+ar(di.n)+' من '+ar(di.t)+'</div></div>'}
   else if(i.pre){h+='<div class="hero"><div class="mo">قبل شهر رجب</div><div class="dn">'+ar(i.days)+'</div><div class="sub">يوماً على غرّة رجب (حسب الإعداد: '+gdate(mStart('rajab'))+'). استعدّ بالاستغفار وصلاة الليل.</div></div>'}
   else h+='<div class="hero"><div class="mo">انتهت الأشهر الثلاثة</div><div class="dn">✦</div><div class="sub">تقبّل الله أعمالكم. يمكنك مراجعة سجلّك في «أنا».</div></div>';
@@ -369,13 +370,13 @@ function exportICS(){
     var tn=nightEvents(s);tn.forEach(function(e,k){if(t.maghrib!=null)ev('sp-'+s+'-'+k,s,t.maghrib-.5,'الليلة: '+e.t,e.x)});
     var fk=fastKind(add(s,1));if(fk==='strong'||fk==='wajib'&&info(add(s,1)).d===1)ev('f-'+s,s,21,'نيّة صيام الغد','غداً يوم صيام مستحب أكيد.');
   }
-  out.push('END:VCALENDAR');var blob=new Blob([out.join('\r\n')],{type:'text/calendar;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wird-reminders.ics';document.body.appendChild(a);a.click();a.remove();toast('جهّزت '+ar(n)+' تذكيراً. افتح الملف وأضفه لتقويمك.')}
+  out.push('END:VCALENDAR');var blob=new Blob([out.join('\r\n')],{type:'text/calendar;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wird-reminders.ics';document.body.appendChild(a);a.click();a.remove();S.set.icsDone=1;save();toast('جهّزت '+ar(n)+' تذكيراً. افتح الملف وأضفه لتقويمك.')}
 /* ---------- in-app notifications (best effort) ---------- */
 function maybeNotify(){
   if(!S.set.notif||!('Notification' in window)||Notification.permission!=='granted')return;
   var now=new Date(),h=now.getHours()+now.getMinutes()/60,t=ptimes(TODAY),k='wird.n.'+TODAY;var sent={};try{sent=JSON.parse(localStorage.getItem(k)||'{}')}catch(e){}
   var di=doneInfo(TODAY),slots=[['m',t.fajr!=null?t.fajr+S.set.fajrOff/60:null,'ورد الصباح','ابدأ بأعمال اليوم: دعاء رجب والاستغفار وحديث اليوم.'],['e',t.maghrib!=null?t.maghrib+S.set.eveOff/60:null,'ورد المساء',di.n<di.t?'بقي لك '+ar(di.t-di.n)+' من أعمال اليوم.':'تقبّل الله، أنجزت أعمال اليوم.']];
-  slots.forEach(function(sl){if(sl[1]!=null&&h>=sl[1]&&h<sl[1]+3&&!sent[sl[0]]){sent[sl[0]]=1;navigator.serviceWorker&&navigator.serviceWorker.ready.then(function(r){r.showNotification(sl[2],{body:sl[3],icon:'icon-192.png',tag:'wird-'+sl[0]})}).catch(function(){new Notification(sl[2],{body:sl[3]})});try{localStorage.setItem(k,JSON.stringify(sent))}catch(e){}}})}
+  slots.forEach(function(sl){if(sl[1]!=null&&h>=sl[1]&&h<sl[1]+6&&!sent[sl[0]]){sent[sl[0]]=1;(function(){var fb=function(){try{new Notification(sl[2],{body:sl[3]})}catch(e){}};if(navigator.serviceWorker&&navigator.serviceWorker.controller){navigator.serviceWorker.ready.then(function(r){return r.showNotification(sl[2],{body:sl[3],icon:'icon-192.png',tag:'wird-'+sl[0]})}).catch(fb)}else fb()})();try{localStorage.setItem(k,JSON.stringify(sent))}catch(e){}}})}
 /* ---------- events ---------- */
 document.addEventListener('click',function(ev){
   var t=ev.target.closest('[data-go],[data-task],[data-dua],[data-day],[data-cm],[data-close],[data-back],[data-fs],[data-markread],[data-readh],[data-sw],[data-ics],[data-theme],[data-export],[data-import]');
