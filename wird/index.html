@@ -108,7 +108,17 @@ input[type=date],input[type=time],input[type=number],select{width:100%;min-heigh
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat .card{text-align:center;padding:12px 6px}.stat small{display:block;color:var(--mut);font-size:.78rem}
 .bar{height:8px;border-radius:6px;background:var(--bg2);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--gold)}
 .src{font-size:.78rem;color:var(--mut);margin-top:14px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+html{scroll-behavior:smooth}
+body{background-position:center,center calc(50% - var(--py,0)*1px),center}
+.view.on{animation:vin .75s cubic-bezier(.22,.7,.2,1) both}
+@keyframes vin{from{opacity:0;transform:translateY(22px) scale(.985)}to{opacity:1;transform:none}}
+.rv{opacity:0;transform:translateY(26px);transition:opacity 1s cubic-bezier(.22,.7,.2,1),transform 1s cubic-bezier(.22,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.tabs button{transition:background .45s ease,color .45s ease}
+.task .box,.chip,.btn{transition:background .35s ease,transform .35s ease,border-color .35s ease}
+.btn:active,.dcard:active{transform:scale(.97)}
+.ring circle:last-child{transition:stroke-dashoffset 1.2s cubic-bezier(.22,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -346,15 +356,24 @@ function vMe(){
   h+='<div class="sec"><h2>المظهر والبيانات</h2><div class="card"><div class="chips">'+[['auto','تلقائي'],['dark','ليلي'],['light','نهاري']].map(function(t){return '<button class="chip" data-theme="'+t[0]+'" aria-pressed="'+(s.theme===t[0])+'">'+t[1]+'</button>'}).join('')+'</div><div class="row"><button class="btn ghost" data-export="1">نسخة احتياطية</button><button class="btn ghost" data-import="1">استعادة نسخة</button></div><input type="file" id="impf" accept="application/json" hidden></div></div>';
   h+='<p class="src">بياناتك محفوظة على هذا الجهاز فقط. الأوقات تقريبية؛ ما ورد من أعمال وأدعية فمن الكتب المعتمدة عبر duas.org، فراجع مرجعك.</p>';
   $('#v-me').innerHTML=h}
+var IO=null;
+function reveal(anim){
+  var els=document.querySelectorAll('.view.on > .sec,.view.on > .hero,.view.on > .card,.view.on > .hadith,.view.on > .stat,.view.on > .dlist,.view.on > .grid,.view.on > .chips');
+  if(IO){IO.disconnect();IO=null}
+  if(!anim||!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion:reduce)').matches){els.forEach(function(e){e.classList.add('rv','in')});return}
+  els.forEach(function(e){e.classList.add('rv')});
+  var i=0;IO=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){var t=x.target,d=(i++%3)*110;setTimeout(function(){t.classList.add('in')},d);IO.unobserve(t)}})},{threshold:.08,rootMargin:'0px 0px -6% 0px'});
+  els.forEach(function(e){IO.observe(e)})}
+var pyT=0;window.addEventListener('scroll',function(){if(pyT)return;pyT=requestAnimationFrame(function(){pyT=0;document.body.style.setProperty('--py',Math.min(60,window.scrollY*.06))})},{passive:true});
 /* ---------- sheet / routing ---------- */
 var lastFocus=null;
 function openSheet(h){lastFocus=document.activeElement;$('#sheet').innerHTML=h;$('#scrim').hidden=false;var f=$('#sheet [data-close]');if(f)f.focus()}
 function closeSheet(){$('#scrim').hidden=true;if(lastFocus&&lastFocus.focus)lastFocus.focus();if(route==='cal')vCal();if(route==='today')vToday()}
 var prev='today';
 function go(r){if(['dua','night'].indexOf(r)<0)prev=r;route=r;document.querySelectorAll('.view').forEach(function(v){v.classList.remove('on')});$('#v-'+r).classList.add('on');
-  var map={today:vToday,cal:vCal,duas:vDuas,me:vMe,dua:vDua,night:vNight};map[r]();
+  var map={today:vToday,cal:vCal,duas:vDuas,me:vMe,dua:vDua,night:vNight};map[r]();reveal(true);
   $('#tabs').style.display='';tabsHTML();window.scrollTo(0,0);if(location.hash!=='#'+r)history.replaceState(null,'','#'+r)}
-function rerender(){var map={today:vToday,cal:vCal,duas:vDuas,me:vMe,dua:vDua,night:vNight};map[route]()}
+function rerender(){var map={today:vToday,cal:vCal,duas:vDuas,me:vMe,dua:vDua,night:vNight};var y=window.scrollY;map[route]();reveal(false);window.scrollTo(0,y)}
 /* ---------- ICS export ---------- */
 function icsDT(s,h){h=((h%24)+24)%24;var m=Math.round(h*60);return s.replace(/-/g,'')+'T'+pad(Math.floor(m/60)%24)+pad(m%60)+'00'}
 function icsEsc(t){return String(t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
