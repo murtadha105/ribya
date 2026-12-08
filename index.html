@@ -1688,7 +1688,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       $('#scT').textContent = 'مسح بالكاميرا';
       b.innerHTML = '<p class="hint" style="margin:0 0 10px">صوّر الفاتورة أو شاشة رصيد البنك. القراءة تصير على جوالك، والصورة ما تنحفظ ولا تنرفع.</p>'
         + '<button type="button" class="row-btn" data-sx="pick" data-v="inv">' + tile({ c: '--c-shop', i: 'shop' }) + '<span class="meta"><b>فاتورة مشتريات</b><span class="val">تنقسم أصنافها حسب الفئة</span></span></button>'
-        + '<button type="button" class="row-btn" data-sx="pick" data-v="bal">' + tile({ c: '--c-fuel', i: 'bank' }) + '<span class="meta"><b>رصيد حساب بنكي</b><span class="val">تضبط رصيد حساب من الصورة</span></span></button>'
+        + '<button type="button" class="row-btn" data-sx="pick" data-v="bal">' + tile({ c: '--c-fuel', i: 'bank' }) + '<span class="meta"><b>رصيد حساب بنكي</b><span class="val">قارن رصيد البنك برصيد ربية واضبطه</span></span></button>'
         + '<button type="button" class="row-btn" data-sx="manual">' + tile({ c: '--c-other', i: 'edit' }) + '<span class="meta"><b>أكتب الفاتورة يدوي</b><span class="val">بدون كاميرا</span></span></button>';
     } else if (scan.stage === 'src') {
       b.innerHTML = '<p class="hint" style="margin:0 0 10px">' + (scan.mode === 'inv' ? 'خل الفاتورة مسطّحة وبإضاءة زينة، والنص واضح.' : 'صوّر الرقم اللي يبين الرصيد بوضوح.') + '</p>'
@@ -1711,7 +1711,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
         + '<label class="f" for="scBal">الرصيد (د.ب)</label><input class="txt" id="scBal" data-sf="bal" inputmode="decimal" value="' + (scan.amt ? (scan.amt / 1000).toFixed(3) : '') + '">'
         + '<label class="f">أي حساب؟</label><div class="chips">' + wl.map(function(x){ return '<button type="button" class="chip" data-sx="balw" data-v="' + x[0] + '" aria-pressed="' + (scan.wallet === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>'
         + (scan.wallet !== 'cash' ? '<label class="f" for="scBank">اسم المصرف</label><input class="txt" id="scBank" data-sf="bank" value="' + esc(scan.bank) + '" maxlength="24">' : '')
-        + '<p class="hint" id="scBalHint"></p><p class="err" id="scErr" role="alert"></p><button type="button" class="save exp" data-sx="savebal">اعتمد الرصيد</button>';
+        + '<label class="f">كيف أضبطه؟</label><div class="chips"><button type="button" class="chip" data-sx="bmode" data-v="adj" aria-pressed="' + (scan.bmode !== 'open') + '">أضف تسوية بالفرق</button><button type="button" class="chip" data-sx="bmode" data-v="open" aria-pressed="' + (scan.bmode === 'open') + '">عدّل رصيد الافتتاح</button></div>'
+        + '<p class="hint" id="scBalHint"></p><p class="err" id="scErr" role="alert"></p><button type="button" class="save exp" data-sx="savebal">اضبط الرصيد</button>';
       balHint();
     }
   }
@@ -1720,8 +1721,11 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function balHint(){
     var el = $('#scBalHint'); if (!el || !scan) return;
     var f = scan.amt; if (!(f > 0)) { el.textContent = ''; return; }
-    var r = compute(), w = scan.wallet, cur = r.bal[w], op = state[openingKey(w)] || 0, nop = f - (cur - op);
-    scan.nop = nop; el.textContent = 'رصيد ' + (w === 'cash' ? 'الكاش' : (w === 'w2' ? state.n2 : state.n1)) + ' الحالي ' + fmt(cur) + '. بيصير ' + fmt(f) + ' (يتعدل رصيد الافتتاح إلى ' + fmt(nop) + ').';
+    var r = compute(), w = scan.wallet, cur = r.bal[w], op = state[openingKey(w)] || 0, nop = f - (cur - op), diff = f - cur, nm = w === 'cash' ? 'الكاش' : (w === 'w2' ? state.n2 : state.n1);
+    scan.nop = nop; scan.diff = diff;
+    if (scan.bmode === 'open') el.textContent = 'رصيد ' + nm + ' في ربية ' + fmt(cur) + '. بيصير ' + fmt(f) + ' بتعديل رصيد الافتتاح إلى ' + fmt(nop) + '.';
+    else if (diff === 0) el.textContent = 'رصيد ' + nm + ' في ربية ' + fmt(cur) + ' ويطابق البنك. ما يحتاج ضبط.';
+    else el.textContent = 'في ربية ' + fmt(cur) + '، وفي البنك ' + fmt(f) + '. الفرق ' + fmt(Math.abs(diff)) + ': نسجّل ' + (diff > 0 ? 'إيداع' : 'مصروف') + ' باسم «تسوية رصيد» بتاريخ اليوم.';
   }
   function afterOcr(text){
     if (scan.mode === 'inv') {
@@ -1730,7 +1734,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       if (!p.items.length) { scan.items = [{ n: '', a: 0, c: 'shop' }]; scan.err = 'ما قدرت أقرأ أصناف من الصورة. اكتبها بنفسك أو صوّر مرة ثانية.'; }
       $('#scT').textContent = 'راجع الفاتورة';
     } else {
-      var q = parseBalance(text); scan.stage = 'bal'; scan.cands = q.cands; scan.bank = q.bank; scan.amt = q.cands.length ? q.cands[0].a : 0; scan.wallet = 'w1'; if (q.bank) scan.bank = q.bank; else scan.bank = state.n1;
+      var q = parseBalance(text); scan.stage = 'bal'; scan.cands = q.cands; scan.bank = q.bank; scan.amt = q.cands.length ? q.cands[0].a : 0; scan.wallet = 'w1'; scan.bmode = 'adj'; if (q.bank) scan.bank = q.bank; else scan.bank = state.n1;
       $('#scT').textContent = 'راجع الرصيد';
     }
     renderScan();
@@ -1738,7 +1742,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function scanFail(){
     scan.err = 'ما اشتغل قارئ الصور (يحتاج إنترنت أول مرة). تقدر تكمل يدوي.';
     if (scan.mode === 'inv') { scan.stage = 'inv'; scan.items = [{ n: '', a: 0, c: 'shop' }]; scan.shop = ''; scan.date = ymd(new Date()); scan.total = 0; lastLoad(); scan.wallet = state.wallet; scan.card = state.card; }
-    else { scan.stage = 'bal'; scan.cands = []; scan.amt = 0; scan.wallet = 'w1'; scan.bank = state.n1; }
+    else { scan.stage = 'bal'; scan.cands = []; scan.amt = 0; scan.wallet = 'w1'; scan.bmode = 'adj'; scan.bank = state.n1; }
     renderScan();
   }
   function saveScanInv(){
@@ -1763,9 +1767,17 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function saveScanBal(){
     var err = $('#scErr'), f = scan.amt; if (!(f > 0)) { err.textContent = 'اكتب الرصيد، مثل 150.500'; return; }
-    balHint(); var w = scan.wallet, p = {}; p[openingKey(w)] = scan.nop;
-    if (w === 'w1') p.n1 = (scan.bank || state.n1).trim().slice(0, 24) || state.n1; if (w === 'w2') p.n2 = (scan.bank || state.n2).trim().slice(0, 24) || state.n2;
-    saveSettings(p).then(function(){ closeAll(); toast('انضبط الرصيد: ' + fmt(f) + ' د.ب'); scan = null; }, function(){ err.textContent = 'ما انحفظ. جرب مرة ثانية.'; });
+    balHint(); var w = scan.wallet, p = {}, nameChanged = false;
+    if (w === 'w1') { var a1 = (scan.bank || state.n1).trim().slice(0, 24) || state.n1; if (a1 !== state.n1) { p.n1 = a1; nameChanged = true; } }
+    if (w === 'w2') { var a2 = (scan.bank || state.n2).trim().slice(0, 24) || state.n2; if (a2 !== state.n2) { p.n2 = a2; nameChanged = true; } }
+    var jobs = [], msg;
+    if (scan.bmode === 'open') { p[openingKey(w)] = scan.nop; msg = 'انضبط الرصيد: ' + fmt(f) + ' د.ب'; }
+    else if (scan.diff !== 0) {
+      var dp = scan.diff > 0, e = { id: newId(), type: dp ? 'dep' : 'exp', amount: Math.abs(scan.diff), cat: dp ? 'dep' : 'other', src: dp ? 'other' : '', owed: false, repaid: false, receipts: [], wallet: w, card: w === 'cash' ? 'cash' : 'transfer', note: 'تسوية رصيد', date: ymd(new Date()), ts: Date.now() };
+      jobs.push(saveEntry(e)); msg = 'انضبط الرصيد: ' + fmt(f) + ' د.ب (تسوية ' + (dp ? '+' : '−') + fmt(Math.abs(scan.diff)) + ')';
+    } else msg = 'الرصيد مطابق، ما احتاج ضبط';
+    if (nameChanged || scan.bmode === 'open') jobs.push(saveSettings(p));
+    Promise.all(jobs).then(function(){ closeAll(); toast(msg); scan = null; }, function(){ err.textContent = 'ما انحفظ. جرب مرة ثانية.'; });
   }
   document.addEventListener('click', function(ev){
     var a = ev.target.closest('[data-act="scan"]'); if (a) { if (!$('#addScrim').hidden) { closeAll(); setTimeout(openScan, 220); } else openScan(); return; }
@@ -1782,6 +1794,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     else if (x === 'saveinv') saveScanInv();
     else if (x === 'cand') { scan.amt = +v; renderScan(); }
     else if (x === 'balw') { scan.wallet = v; scan.bank = v === 'w2' ? state.n2 : state.n1; renderScan(); }
+    else if (x === 'bmode') { scan.bmode = v; renderScan(); }
     else if (x === 'savebal') saveScanBal();
   });
   document.addEventListener('input', function(ev){
