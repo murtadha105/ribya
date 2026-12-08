@@ -1110,7 +1110,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function invHTML(e){
     var tot = e.items.reduce(function(t, x){ return t + x.a; }, 0), n = e.items.length;
-    return '<div class="invp"><div class="ih"><b>' + esc(e.shop || e.note || 'فاتورة') + '</b><span>' + esc(dayLabel(e.date, ymd(new Date()))) + (e.no ? ' · رقم ' + esc(e.no) : '') + '</span></div>'
+    return '<div class="invp"><div class="ih"><b>' + esc(e.shop || e.note || 'فاتورة') + '</b><span>' + esc(dayLabel(e.date, ymd(new Date()))) + (e.ts && ymd(new Date(e.ts)) === e.date ? ' · ' + esc(new Date(e.ts).toTimeString().slice(0, 5)) : '') + '</span>' + (e.no ? '<span>المرجع: <b dir="ltr" style="display:inline;font-size:inherit">' + esc(e.no) + '</b></span>' : '') + '</div>'
       + e.items.map(function(x){ var c = CATS.filter(function(k){ return k.k === x.c; })[0]; return '<div class="il"><div class="in"><span class="nm">' + esc(x.n) + '</span>' + (x.ar ? '<span class="ar">' + esc(x.ar) + '</span>' : '') + (c ? '<i>' + c.n + '</i>' : '') + '</div><span class="num">' + fmt(x.a) + '</span></div>'; }).join('')
       + '<div class="il tot"><span>المجموع <small>(' + n + (n === 1 ? ' صنف' : (n <= 10 ? ' أصناف' : ' صنف')) + ')</small></span><span class="num">' + fmt(tot) + '</span></div>' + (e.pic ? '<button type="button" class="mini" data-act="showpic" data-inv="' + esc(e.inv) + '" style="margin-top:8px">عرض صورة الإيصال</button>' : '') + '</div>';
   }
@@ -1260,7 +1260,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       if (state.filter === 'owed' && !(e.owed && !e.repaid)) return false;
       if (state.filter === 'tip' && !isTip(e)) return false;
       if (state.wf !== 'all' && wal(e) !== state.wf) return false;
-      if (q && (e.note + ' ' + catOf(e).n + ' ' + wname(wal(e)) + ' ' + cardName(e.card) + ' ' + fmt(e.amount)).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (e.note + ' ' + (e.no || '') + ' ' + catOf(e).n + ' ' + wname(wal(e)) + ' ' + cardName(e.card) + ' ' + fmt(e.amount)).toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).sort(sortEntries);
     var sx = 0, sd = 0, so = 0; list.forEach(function(e){ if (e.type === 'dep') { if (e.src !== 'refund') sd += e.amount; } else if (e.owed) so += e.amount; else sx += e.amount; });
@@ -1649,7 +1649,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       if (/^\s*total\b|المجموع\s*$/i.test(L) || /^\s*total\b/i.test(L.replace(/[^\x00-\x7F]/g, ' ').trim())) { var d = L.match(DEC); if (d && d.length) { var v = Math.round(Number(d[d.length - 1]) * 1000); if (v > 0) total = v; } }
     }
     if (!total) for (var k = 0; k < lines.length; k++) if (/master|visa|mada|cash|\(bhd|\bbhd\b/i.test(lines[k]) && !EN.test(lines[k])) { var d2 = lines[k].match(DEC); if (d2 && d2.length) { total = Math.round(Number(d2[d2.length - 1]) * 1000); break; } }
-    var nm2 = t.match(/\bNo\s*[:.]?\s*([A-Za-z0-9_\-\/]{4,24})/); if (nm2) no = nm2[1];
+    var nm2 = t.match(/^\s*(?:Invoice\s*)?No\s*[:.]?\s*([A-Za-z0-9]+(?:\s?[_\-\/]\s?[A-Za-z0-9]+)*)/im); if (nm2) no = nm2[1].replace(/\s+/g, '').slice(0, 30);
     var br = t.match(/Branch\s*:?\s*([A-Za-z ]{3,40})/i); if (br) branch = br[1];
     return { items: items, total: total, no: no, branch: branch };
   }
@@ -1659,9 +1659,13 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       var t0 = dig(text), sh = knownShop(t0) || '', ar0 = ''; for (var z = 0; z < AREAS.length; z++) if (AREAS[z][0].test(tb.branch || '')) { ar0 = AREAS[z][1]; break; }
       var dm0 = t0.match(/date[^\d]{0,14}(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/i) || t0.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/), dt = '';
       if (dm0) { var d1 = +dm0[1], m1 = +dm0[2], y1 = +dm0[3]; if (y1 < 100) y1 += 2000; if (d1 >= 1 && d1 <= 31 && m1 >= 1 && m1 <= 12 && y1 >= 2000 && y1 <= 2100) dt = y1 + '-' + pad(m1) + '-' + pad(d1); }
-      return { items: tb.items, total: tb.total, sum: tb.items.reduce(function(s, x){ return s + x.a; }, 0), shop: (sh + (sh && ar0 ? ' ' + ar0 : '')).slice(0, 40), date: dt, no: tb.no, table: true };
+      return { items: tb.items, total: tb.total, sum: tb.items.reduce(function(s, x){ return s + x.a; }, 0), shop: (sh + (sh && ar0 ? ' ' + ar0 : '')).slice(0, 40), date: dt, time: findTime(t0), no: tb.no, table: true };
     }
     return parseReceipt0(text);
+  }
+  function findTime(t){
+    var m = t.match(/date[^\d]{0,14}\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}[\s,]*(\d{1,2}):(\d{2})/i) || t.match(/issued\s*on[^\d]{0,6}\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}[\s,]*(\d{1,2}):(\d{2})/i) || t.match(/\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}[\s,]+(\d{1,2}):(\d{2})/) || t.match(/\b([01]?\d|2[0-3]):([0-5]\d)(?::\d{2})?\b/);
+    return m && +m[1] < 24 && +m[2] < 60 ? pad(+m[1]) + ':' + m[2] : '';
   }
   function scoreParse(p){ var sum = p.sum || 0; return (p.items.length ? 1 : 0) * (1 + p.items.length) + (p.total && sum === p.total ? 1000 : 0); }
   function parseReceipt0(text){
@@ -1680,7 +1684,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     });
     var ks = knownShop(t); if (ks) shop = ks;
     var sum = items.reduce(function(s, x){ return s + x.a; }, 0);
-    return { items: items, total: total, sum: sum, shop: shop, date: date };
+    return { items: items, total: total, sum: sum, shop: shop, date: date, time: findTime(t), no: '' };
   }
   function parseBalance(text){
     var t = dig(text), out = [], seen = {}, lines = t.split(/\n+/);
@@ -1766,7 +1770,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     } else if (scan.stage === 'inv') {
       var s = scanSum(), okm = scan.total && s === scan.total ? '<p class="hint" style="color:var(--ok,#0a7a4f)">✓ المجموع يطابق توتال الفاتورة (' + fmt(scan.total) + ')</p>' : '', diff = scan.total && s !== scan.total ? '<p class="hint" style="color:var(--warn)">مجموع الأصناف ' + fmt(s) + ' والمكتوب بالفاتورة ' + fmt(scan.total) + ' (الفرق ' + fmt(Math.abs(scan.total - s)) + '). عدّل الأصناف أو أضف الفرق كصنف.' + (scan.total > s ? ' <button type="button" class="link" data-sx="diff">أضف الفرق</button>' : '') + '</p>' : '';
       b.innerHTML = (scan.err ? '<p class="err">' + esc(scan.err) + '</p>' : '') + '<label class="f" for="scShop">اشتريت من</label><input class="txt" id="scShop" data-sf="shop" value="' + esc(scan.shop) + '" maxlength="40">'
-        + '<label class="f" for="scDate">التاريخ</label><input class="txt" id="scDate" type="date" data-sf="date" value="' + esc(scan.date) + '" max="' + ymd(new Date()) + '">'
+        + '<label class="f" for="scDate">تاريخ ووقت الفاتورة</label><div style="display:grid;grid-template-columns:1fr 130px;gap:8px"><input class="txt" id="scDate" type="date" data-sf="date" value="' + esc(scan.date) + '" max="' + ymd(new Date()) + '"><input class="txt" id="scTime" type="time" data-sf="time" value="' + esc(scan.time || '') + '" aria-label="الوقت"></div>'
+        + '<label class="f" for="scNo">المرجع (رقم الفاتورة)</label><input class="txt" id="scNo" data-sf="no" value="' + esc(scan.no || '') + '" maxlength="30" dir="ltr" style="text-align:right">'
         + '<label class="f">الأصناف</label><div class="sclist">' + scan.items.map(function(x, i){
           return '<div class="scit"><input class="txt" data-si="n" data-i="' + i + '" value="' + esc(x.n) + '" aria-label="اسم الصنف" maxlength="40"><input class="txt scamt" data-si="a" data-i="' + i + '" inputmode="decimal" value="' + (x.a ? (x.a / 1000).toFixed(3) : '') + '" aria-label="السعر"><select class="txt" data-si="c" data-i="' + i + '" aria-label="الفئة">' + catOpts(x.c) + '</select><button type="button" class="x" data-sx="rm" data-i="' + i + '" aria-label="حذف الصنف" data-ico="close"></button></div>';
         }).join('') + '</div><button type="button" class="more" data-sx="add">+ صنف</button>'
@@ -1800,7 +1805,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function afterOcr(text){
     if (scan.mode === 'inv') {
-      var p = parseReceipt(text); scan.stage = 'inv'; scan.items = p.items; scan.shop = p.shop; scan.date = p.date || ymd(new Date()); scan.total = p.total; scan.no = p.no || '';
+      var p = parseReceipt(text); scan.stage = 'inv'; scan.items = p.items; scan.shop = p.shop; scan.date = p.date || ymd(new Date()); scan.total = p.total; scan.no = p.no || ''; scan.time = p.time || (scan.date === ymd(new Date()) ? pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()) : '12:00');
       lastLoad(); scan.wallet = state.wallet; scan.card = state.card;
       if (!p.items.length) { scan.items = [{ n: '', a: 0, c: 'shop' }]; scan.err = 'ما قدرت أقرأ أصناف من الصورة. اكتبها بنفسك أو صوّر مرة ثانية.'; }
       $('#scT').textContent = 'راجع الفاتورة';
@@ -1812,7 +1817,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   }
   function scanFail(){
     scan.err = 'ما اشتغل قارئ الصور (يحتاج إنترنت أول مرة). تقدر تكمل يدوي.';
-    if (scan.mode === 'inv') { scan.stage = 'inv'; scan.items = [{ n: '', a: 0, c: 'shop' }]; scan.shop = ''; scan.date = ymd(new Date()); scan.total = 0; lastLoad(); scan.wallet = state.wallet; scan.card = state.card; }
+    if (scan.mode === 'inv') { scan.stage = 'inv'; scan.items = [{ n: '', a: 0, c: 'shop' }]; scan.shop = ''; scan.date = ymd(new Date()); scan.total = 0; scan.no = ''; scan.time = pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()); lastLoad(); scan.wallet = state.wallet; scan.card = state.card; }
     else { scan.stage = 'bal'; scan.cands = []; scan.amt = 0; scan.wallet = 'w1'; scan.bmode = 'adj'; scan.bank = state.n1; }
     renderScan();
   }
@@ -1822,8 +1827,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     if (!items.length) { err.textContent = 'أضف صنف واحد على الأقل بسعر أكبر من صفر'; return; }
     if (date > ymd(new Date())) { err.textContent = 'تاريخ الفاتورة ما يكون بالمستقبل'; return; }
     if (scan.wallet !== 'cash' && !scan.card) { err.textContent = 'اختر نوع الدفع'; return; }
-    var inv = newId(), now = Date.now(), note = (scan.shop || 'فاتورة').slice(0, 60), list, keepPic = !!scanKeep && scan.keep !== false;
-    function mk(arr, cat, i){ var sum = arr.reduce(function(t, x){ return t + x.a; }, 0); return { id: newId(), type: 'exp', amount: sum, cat: cat, src: '', owed: false, repaid: false, receipts: [], wallet: scan.wallet, card: scan.wallet === 'cash' ? 'cash' : scan.card, note: note, date: date, ts: now + i, inv: inv, pic: (keepPic ? 1 : 0), no: scan.no || '', shop: scan.shop || '', items: arr.map(function(x){ return { n: x.n || 'صنف', a: x.a, c: x.c, ar: x.ar || '' }; }) }; }
+    var tm = /^\d{2}:\d{2}$/.test(scan.time || '') ? scan.time : '12:00', dp = date.split('-'), now = new Date(+dp[0], +dp[1] - 1, +dp[2], +tm.slice(0, 2), +tm.slice(3, 5), 0).getTime(), inv = newId(), noRef = (scan.no || '').trim().slice(0, 30), note = ((scan.shop || 'فاتورة') + (noRef ? ' · ' + noRef : '')).slice(0, 60), list, keepPic = !!scanKeep && scan.keep !== false;
+    function mk(arr, cat, i){ var sum = arr.reduce(function(t, x){ return t + x.a; }, 0); return { id: newId(), type: 'exp', amount: sum, cat: cat, src: '', owed: false, repaid: false, receipts: [], wallet: scan.wallet, card: scan.wallet === 'cash' ? 'cash' : scan.card, note: note, date: date, ts: now + i, inv: inv, pic: (keepPic ? 1 : 0), no: noRef, shop: scan.shop || '', items: arr.map(function(x){ return { n: x.n || 'صنف', a: x.a, c: x.c, ar: x.ar || '' }; }) }; }
     if (scan.split) {
       var by = {}, order = []; items.forEach(function(x){ if (!by[x.c]) { by[x.c] = []; order.push(x.c); } by[x.c].push(x); });
       list = order.map(function(c, i){ return mk(by[c], c, i); });
@@ -1874,7 +1879,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   document.addEventListener('input', function(ev){
     var t = ev.target; if (!scan || !t.dataset) return;
     if (t.dataset.si) { var it = scan.items[+t.dataset.i]; if (!it) return; var k = t.dataset.si; if (k === 'n') it.n = t.value; else if (k === 'c') it.c = t.value; else { var f = parseAmount(t.value); it.a = isNaN(f) ? 0 : f; var el = $('#scTot'); if (el) el.textContent = fmt(scanSum()); } }
-    else if (t.dataset.sf) { var s = t.dataset.sf; if (s === 'shop') scan.shop = t.value; else if (s === 'date') scan.date = t.value; else if (s === 'bank') scan.bank = t.value; else if (s === 'bal') { var g = parseAmount(t.value); scan.amt = isNaN(g) ? 0 : g; balHint(); } }
+    else if (t.dataset.sf) { var s = t.dataset.sf; if (s === 'shop') scan.shop = t.value; else if (s === 'date') scan.date = t.value; else if (s === 'time') scan.time = t.value; else if (s === 'no') scan.no = t.value; else if (s === 'bank') scan.bank = t.value; else if (s === 'bal') { var g = parseAmount(t.value); scan.amt = isNaN(g) ? 0 : g; balHint(); } }
   });
   function onScanFile(ev){
     var f = ev.target.files && ev.target.files[0]; if (!f || !scan) return; var tok = scan;
