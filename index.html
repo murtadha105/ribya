@@ -1629,26 +1629,51 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
   function knownShop(t){ for (var i = 0; i < SHOPS.length; i++) if (SHOPS[i][0].test(t)) return SHOPS[i][1]; return ''; }
   var AREAS = [[/riffa/i, 'الرفاع'], [/seef/i, 'السيف'], [/muharraq/i, 'المحرق'], [/isa\s*town/i, 'مدينة عيسى'], [/hamad\s*town/i, 'مدينة حمد'], [/juffair/i, 'الجفير'], [/sitra/i, 'سترة'], [/budaiya/i, 'البديع'], [/manama/i, 'المنامة']];
   var DEC = /-?\d{1,6}\.\d{2,3}(?!\d|\s*%)/g;
+  function rowTokens(l){
+    var out = [], re = /(-?)(\d{1,6}\.\d{3})(-?)(\s*%)?/g, m;
+    while ((m = re.exec(l))) { var v = Number(m[2]); if (m[1] || m[3]) v = -v; out.push({ v: v, pct: !!m[4] }); }
+    return out;
+  }
+  function rowTotal(l){
+    var tk = rowTokens(l); if (tk.length < 5) return null;
+    var vals = tk.filter(function(x){ return !x.pct; }).map(function(x){ return x.v; });
+    var negs = vals.filter(function(x){ return x < 0; }), d = negs.length ? negs[0] : 0, best = null, i, j, k;
+    for (i = 0; i < vals.length; i++) { if (!(vals[i] > 0)) continue;
+      for (j = 0; j < vals.length; j++) { var q = vals[j]; if (j === i || q < 1 || q > 99 || q !== Math.floor(q)) continue;
+        var t = Math.round((vals[i] * q + d) * 1000);
+        if (t <= 0) continue;
+        for (k = 0; k < vals.length; k++) if (k !== i && k !== j && (k === 0 || k === vals.length - 1) && Math.round(vals[k] * 1000) === t) { if (!best || t > best.t) best = { t: t, q: q }; break; }
+      }
+    }
+    if (best) return best;
+    var pi = -1; for (i = 0; i < tk.length; i++) if (tk[i].pct) { pi = i; break; }
+    if (pi >= 0) { var bf = pi > 0 && !tk[pi - 1].pct ? tk[pi - 1].v : 0, af = pi + 1 < tk.length ? tk[pi + 1].v : 0, tt = Math.round(Math.max(bf, af) * 1000); if (tt > 0) return { t: tt, q: 1 }; }
+    return null;
+  }
   function parseTable(text){
-    var t = dig(text).replace(/[\u200e\u200f\u202a-\u202e]/g, ''), lines = t.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean), items = [], total = 0, no = '', branch = '';
-    var EN = /^\s*(\d{1,3})\s+(\d{8,14})(?!\d)/, ER = /(\d{8,14})\s+(\d{1,3})\s*$/;
-    for (var i = 0; i < lines.length; i++) {
-      var l = lines[i], norm = EN.test(l), rev = !norm && ER.test(l); if (!norm && !rev) continue;
-      var tok = (l.match(DEC) || []).map(function(x){ return Number(x); }), tt = 0, m;
-      if (norm) { m = l.match(/\d{1,3}\.\d{3}\s*%\s*(-?\d{1,6}\.\d{2,3})/); tt = m ? Number(m[1]) : (tok.length ? tok[tok.length - 1] : 0); }
-      else { m = l.match(/(-?\d{1,6}\.\d{2,3})\s*\d{1,3}\.\d{3}\s*%/); tt = m ? Number(m[1]) : (tok.length ? tok[0] : 0); }
-      var a = Math.round(tt * 1000); if (!(a > 0)) continue;
-      var q = tok.length >= 3 ? (norm ? tok[2] : tok[tok.length - 3]) : 1; if (!(q >= 1 && q <= 99)) q = 1;
-      var en = ''; var nx = lines[i + 1]; if (nx && !EN.test(nx) && !ER.test(nx) && /[A-Za-z]{3}/.test(nx) && !/^\s*total/i.test(nx)) en = nx.replace(/[^A-Za-z0-9 .&\/+\-%()']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 36);
-      var ar = (l.match(/[\u0600-\u06FF]{2,}(?:[\s\/]+[\u0600-\u06FF]{2,})*/g) || []).join(' ').slice(0, 36);
-      var nm = en || ar || 'صنف'; if (q > 1) nm += ' ×' + (q === Math.floor(q) ? q : q.toFixed(1));
-      items.push({ n: nm, ar: en ? ar : '', a: a, c: guessCat(en + ' ' + ar) });
+    var t = dig(text).replace(/[‎‏‪-‮]/g, ''), lines = t.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean), items = [], total = 0, no = '', branch = '', isRow = [], i;
+    for (i = 0; i < lines.length; i++) isRow[i] = rowTokens(lines[i]).length >= 5;
+    for (i = 0; i < lines.length; i++) {
+      if (!isRow[i]) continue; var rt = rowTotal(lines[i]); if (!rt) continue;
+      var en = '', c1 = lines[i + 1], c0 = lines[i - 1];
+      function okEn(x, ix){ return x && !isRow[ix] && /[A-Za-z]{3}/.test(x) && !/^\s*total\b/i.test(x) && !/\d{5,}/.test(x); }
+      if (okEn(c1, i + 1)) en = c1; else if (okEn(c0, i - 1) && !items.length) en = c0;
+      en = en.replace(/[^A-Za-z0-9 .&\/+\-%()']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 36);
+      var ar = (lines[i].match(/[؀-ۿ]{2,}(?:[\s\/]+[؀-ۿ]{2,})*/g) || []).join(' ').slice(0, 36);
+      var nm = en || ar || ('صنف ' + (items.length + 1)); if (rt.q > 1) nm += ' ×' + rt.q;
+      items.push({ n: nm, ar: en ? ar : '', a: rt.t, c: guessCat(en + ' ' + ar) });
     }
-    for (var j = 0; j < lines.length; j++) {
-      var L = lines[j];
-      if (/^\s*total\b|المجموع\s*$/i.test(L) || /^\s*total\b/i.test(L.replace(/[^\x00-\x7F]/g, ' ').trim())) { var d = L.match(DEC); if (d && d.length) { var v = Math.round(Number(d[d.length - 1]) * 1000); if (v > 0) total = v; } }
+    var sum = items.reduce(function(x, y){ return x + y.a; }, 0), cands = [], triple = 0;
+    for (i = 0; i < lines.length; i++) {
+      if (isRow[i]) continue; var L = lines[i];
+      if (/total|المجموع|master|visa|mada|\bbhd\b|\(bd|cash|مجموع/i.test(L)) {
+        var d = (L.match(DEC) || []).map(function(x){ return Math.round(Number(x) * 1000); });
+        d.forEach(function(x){ if (x > 0) cands.push(x); });
+        for (var a1 = 0; a1 + 2 < d.length; a1++) if (Math.abs(d[a1] + d[a1 + 1] - d[a1 + 2]) <= 2) triple = d[a1 + 2];
+        for (var a2 = 0; a2 + 1 < d.length; a2++) if (sum && Math.abs(d[a2] + d[a2 + 1] - sum) <= 2) triple = sum;
+      }
     }
-    if (!total) for (var k = 0; k < lines.length; k++) if (/master|visa|mada|cash|\(bhd|\bbhd\b/i.test(lines[k]) && !EN.test(lines[k])) { var d2 = lines[k].match(DEC); if (d2 && d2.length) { total = Math.round(Number(d2[d2.length - 1]) * 1000); break; } }
+    if (cands.indexOf(sum) >= 0) total = sum; else if (triple) total = triple; else if (cands.length) total = Math.max.apply(null, cands);
     var nm2 = t.match(/^\s*(?:Invoice\s*)?No\s*[:.]?\s*([A-Za-z0-9]+(?:\s?[_\-\/]\s?[A-Za-z0-9]+)*)/im); if (nm2) no = nm2[1].replace(/\s+/g, '').slice(0, 30);
     var br = t.match(/Branch\s*:?\s*([A-Za-z ]{3,40})/i); if (br) branch = br[1];
     return { items: items, total: total, no: no, branch: branch };
