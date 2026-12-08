@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // each signed-in user can only touch their own data
+    match /users/{uid}/data/{id} {
+      allow read, create, update, delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/pics/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['d', 't'])
+        && request.resource.data.d is string
+        && request.resource.data.d.size() < 900000;
+    }
+    // everything else is closed
+    match /{document=**} { allow read, write: if false; }
+  }
+}
