@@ -1003,6 +1003,22 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       });
     }, function(){ rejectReady(); cloudCtx = null; state.cloud = false; startLocal('ما قدرت أحمّل المزامنة. بياناتك محفوظة على هذا الجهاز.'); });
   }
+
+  function cloudPush(){
+    if (!cloudCtx) return;
+    var best = null;
+    [LS, 'ribya.v1.bak'].forEach(function(k){ try { var j = JSON.parse(localStorage.getItem(k) || 'null'); if (j && (j.entries || []).length >= (best ? best.entries.length : -1) && ((j.entries || []).length || j.opening || j.opening2 || j.opening3 || j.budget)) best = j; } catch (e) {} });
+    if (!best) { toast('ما لقيت بيانات محفوظة على هذا الجهاز'); return; }
+    var n = (best.entries || []).length;
+    if (!window.confirm('أرفع ' + n + ' عملية وأرصدة الافتتاح من هذا الجهاز للسحابة؟ تحل محل نفس العمليات الموجودة فيها.')) return;
+    var fb = cloudCtx.fb, F = fb.F, col = realCol(fb, cloudCtx.uid), ops = (best.entries || []).map(function(e){ e.src = srcKey(e.src); return [e.id, toBody(e)]; });
+    ops.push(['settings', { kind: 'settings', budget: best.budget || 0, opening: best.opening || 0, opening2: best.opening2 || 0, opening3: best.opening3 || 0, n1: best.n1 || state.n1, n2: best.n2 || state.n2 }]);
+    toast('جاري الرفع…');
+    var chunks = []; while (ops.length) chunks.push(ops.splice(0, 400));
+    chunks.reduce(function(p, ch){ return p.then(function(){ var b = F.writeBatch(fb.db); ch.forEach(function(o){ b.set(F.doc(col.ref, o[0]), o[1]); }); return b.commit(); }); }, Promise.resolve())
+      .then(function(){ var invs = {}; (best.entries || []).forEach(function(e){ if (e.pic && e.inv) invs[e.inv] = 1; }); return Promise.all(Object.keys(invs).map(function(k){ return picGet(k).then(function(bl){ return bl ? picUp(k, bl) : null; }).catch(function(){}); })); })
+      .then(function(){ toast('انرفع ' + n + ' عملية للسحابة'); }, function(){ toast('ما انرفع. تأكد من النت وحاول مرة ثانية'); });
+  }
   function cloudDrop(msg){ if (cloudUnsub) { try { cloudUnsub(); } catch (e) {} cloudUnsub = null; } cloudCtx = null; state.cloud = false; startLocal(msg || ''); }
   function cloudSignIn(){
     toast('جاري فتح تسجيل الدخول…');
@@ -1438,7 +1454,8 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       + '<button class="row-btn" data-act="budget">' + tile({ c: '--c-bills', i: 'target' }) + '<span class="meta"><b>الميزانية الشهرية</b><span class="val">' + (state.budget ? fmt(state.budget) + ' د.ب' : 'ما حددتها للحين') + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="opening">' + tile({ c: '--c-fuel', i: 'bank' }) + '<span class="meta"><b>الحسابات والافتتاح</b><span class="val">' + esc(state.n1) + ' ' + fmt(state.opening) + '</span><span class="val">' + esc(state.n2) + ' ' + fmt(state.opening2) + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="scan">' + tile({ c: '--c-shop', i: 'camera' }) + '<span class="meta"><b>مسح بالكاميرا</b><span class="val">صوّر فاتورة أو رصيد بنك</span></span></button>'
-      + (window.claude && window.claude.use ? '' : '<button class="row-btn" data-act="cloud">' + tile({ c: '--c-health', i: 'bank' }) + '<span class="meta"><b>' + (cloudCtx ? 'محفوظ بالسحابة' : 'حفظ بياناتك بالسحابة') + '</b><span class="val" style="white-space:normal">' + (cloudCtx ? esc(cloudCtx.user.email || 'حساب Google') + ' · اضغط للخروج' : 'سجّل دخول بـGoogle عشان ما تضيع بياناتك وصور الفواتير') + '</span></span><span class="chev">' + ico('left') + '</span></button>')
+      + (window.claude && window.claude.use ? '' : '<button class="row-btn" data-act="cloud">' + tile({ c: '--c-health', i: 'bank' }) + '<span class="meta"><b>' + (cloudCtx ? 'محفوظ بالسحابة' : 'حفظ بياناتك بالسحابة') + '</b><span class="val" style="white-space:normal">' + (cloudCtx ? esc(cloudCtx.user.email || 'حساب Google') + ' · ' + state.entries.length + ' عملية · اضغط للخروج' : 'سجّل دخول بـGoogle عشان ما تضيع بياناتك وصور الفواتير') + '</span></span><span class="chev">' + ico('left') + '</span></button>')
+      + (cloudCtx ? '<button class="row-btn" data-act="cloudup">' + tile({ c: '--c-bills', i: 'download' }) + '<span class="meta"><b>رفع بيانات هذا الجهاز للسحابة</b><span class="val" style="white-space:normal">إذا بياناتك ما ظهرت في السحابة، اضغط هنا</span></span></button>' : '')
       + '<button class="row-btn" data-act="export">' + tile({ c: '--c-fun', i: 'download' }) + '<span class="meta"><b>تصدير السجل</b><span class="val">ملف جدول يفتح في إكسل</span></span><span class="chev">' + ico('left') + '</span></button></div>'
       + '<div class="sec"><button class="row-btn" data-act="ptip" role="switch" aria-checked="' + prefs.tip + '">' + tile({ c: '--c-health', i: 'bulb' }) + '<span class="meta"><b>نصيحة اليوم</b><span class="val" style="white-space:normal">نصيحة مالية قصيرة كل يوم في الصفحة الرئيسية.</span></span><span class="sw" aria-hidden="true"></span></button>'
       + '<button class="row-btn" data-act="psys" role="switch" aria-checked="' + prefs.sys + '">' + tile({ c: '--c-fuel', i: 'bell' }) + '<span class="meta"><b>تنبيهات الجهاز</b><span class="val" style="white-space:normal">' + (lockInfo.frame ? 'متوفرة في النسخة المثبتة من التطبيق فقط.' : (!sysSupported() ? 'جهازك أو المتصفح ما يدعمها.' : (prefs.sys ? 'مفعّلة. قد توصلك نصيحة اليوم وتذكير الناس اللي عليهم لك، بحسب ما يسمح أندرويد.' : 'تذكير بالناس اللي عليهم لك ونصيحة اليوم. توصل بحسب ما يسمح أندرويد.'))) + '</span></span><span class="sw" aria-hidden="true"></span></button>'
@@ -1588,6 +1605,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     if (a === 'budget') openBudget();
     else if (a === 'opening') openOpening();
     else if (a === 'cloud') { if (cloudCtx) cloudSignOut(); else cloudSignIn(); }
+    else if (a === 'cloudup') cloudPush();
     else if (a === 'export') exportCsv();
     else if (a === 'lock') toggleLock();
     else if (a === 'owedback') go(state.prevTab && state.prevTab !== 'owed' ? state.prevTab : 'home');
