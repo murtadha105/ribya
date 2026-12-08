@@ -923,27 +923,114 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var msg = (to === 'cash' ? 'انضافت لمحفظة الكاش' : 'انضافت لحساب ' + wname(to)) + (done ? ' · خلص المبلغ كله' : ' · باقي ' + fmt(upd.amount - got(upd)) + ' د.ب') + (tipDep ? ' · وإكرامية ' + fmt(extra) : '') + (wx ? ' · والباقي ' + fmt(wAmt) + ' انحسب عليك' : '');
     updateEntry(upd).then(function(){ return saveEntry(dep); }).then(function(){ return tipDep ? saveEntry(tipDep) : null; }).then(function(){ return wx ? saveEntry(wx) : null; }).then(function(){ toast(msg); }, function(){ toast('ما انحفظ، جرب مرة ثانية'); });
   }
-  function startLocal(err){ state.mode = 'local'; state.loaded = true; state.err = err || ''; lsLoad(); render(); }
+  function startLocal(err){ state.mode = 'local'; state.cloud = false; state.loaded = true; state.err = err || ''; lsLoad(); render(); }
+  function watchCol(timer){
+      state.col.onSnapshot(function(snap){
+      var list = [];
+      snap.docs.forEach(function(d){
+        var v = d.data(); if (!v) return;
+        if (d.id === 'settings') { state.budget = v.budget || 0; state.opening = v.opening || 0; state.opening2 = v.opening2 || 0; state.opening3 = v.opening3 || 0; state.n1 = v.n1 || 'الإسلامي'; state.n2 = v.n2 || 'إلى'; }
+        else if (v.kind === 'entry') list.push({ id: d.id, type: v.type, amount: v.amount, cat: v.cat, src: srcKey(v.src || ''), owed: !!v.owed, repaid: !!v.repaid, waived: v.waived || 0, waivedId: v.waivedId || '', due: v.due || '', receipts: cleanRc(v.receipts), repaidTo: v.repaidTo || '', repaidAt: v.repaidAt || '', repayDep: v.repayDep || '', wallet: v.wallet === 'w2' ? 'w2' : (v.wallet === 'cash' ? 'cash' : 'w1'), card: v.card || '', note: v.note || '', date: v.date, ts: v.ts || 0, inv: v.inv || '', pic: v.pic ? 1 : 0, no: v.no || '', shop: v.shop || '', items: cleanItems(v.items) });
+      });
+      state.entries = list; state.err = ''; if (state.cloud) lsSave();
+      if (!snap.metadata.fromCache || list.length) { state.loaded = true; clearTimeout(timer); }
+      render();
+    }, function(){ clearTimeout(timer); startLocal('ما قدرت أوصل لحسابك. البيانات الحالية محفوظة على هذا الجهاز فقط.'); });
+  }
   async function initStore(){
     var timer = setTimeout(function(){ if (!state.loaded) { state.err = 'جاري تحميل بياناتك. إذا طولت، تأكد من الإنترنت.'; render(); } }, 10000);
     try {
-      if (!(window.claude && window.claude.use)) { clearTimeout(timer); return startLocal(); }
+      if (!(window.claude && window.claude.use)) { clearTimeout(timer); return cloudStart(); }
       var db = await window.claude.use('db'), user = await window.claude.use('user');
       var uid = user ? await user.id() : null;
       if (!db || !uid) { clearTimeout(timer); return startLocal(); }
       state.col = db.collection('data/users/' + uid); state.mode = 'db';
-      state.col.onSnapshot(function(snap){
-        var list = [];
-        snap.docs.forEach(function(d){
-          var v = d.data(); if (!v) return;
-          if (d.id === 'settings') { state.budget = v.budget || 0; state.opening = v.opening || 0; state.opening2 = v.opening2 || 0; state.opening3 = v.opening3 || 0; state.n1 = v.n1 || 'الإسلامي'; state.n2 = v.n2 || 'إلى'; }
-          else if (v.kind === 'entry') list.push({ id: d.id, type: v.type, amount: v.amount, cat: v.cat, src: srcKey(v.src || ''), owed: !!v.owed, repaid: !!v.repaid, waived: v.waived || 0, waivedId: v.waivedId || '', due: v.due || '', receipts: cleanRc(v.receipts), repaidTo: v.repaidTo || '', repaidAt: v.repaidAt || '', repayDep: v.repayDep || '', wallet: v.wallet === 'w2' ? 'w2' : (v.wallet === 'cash' ? 'cash' : 'w1'), card: v.card || '', note: v.note || '', date: v.date, ts: v.ts || 0, inv: v.inv || '', pic: v.pic ? 1 : 0, no: v.no || '', shop: v.shop || '', items: cleanItems(v.items) });
-        });
-        state.entries = list; state.err = '';
-        if (!snap.metadata.fromCache || list.length) { state.loaded = true; clearTimeout(timer); }
-        render();
-      }, function(){ clearTimeout(timer); startLocal('ما قدرت أوصل لحسابك. البيانات الحالية محفوظة على هذا الجهاز فقط.'); });
+      watchCol(timer);
     } catch (e) { clearTimeout(timer); startLocal(); }
+  }
+
+
+  /* ---------- cloud sync (Firebase): Google sign-in + Firestore, per-user, local copy kept as offline cache ---------- */
+  var FBCFG = { apiKey: "AIzaSyC-LU1WMaeT27g5Lh0BJag8sMvhGXDRR7s", authDomain: "ribya-6c6f6.firebaseapp.com", projectId: "ribya-6c6f6", storageBucket: "ribya-6c6f6.firebasestorage.app", messagingSenderId: "105191745707", appId: "1:105191745707:web:57347c7570df94125eafee" };
+  var FBV = 'https://www.gstatic.com/firebasejs/10.12.2/', fbP = null, cloudCtx = null, cloudUnsub = null;
+  function fbLoad(){
+    if (!fbP) fbP = Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]).then(function(m){
+      var app = m[0].initializeApp(FBCFG), F = m[2], db;
+      try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }), ignoreUndefinedProperties: true }); } catch (e) { db = F.getFirestore(app); }
+      return { app: app, A: m[1], F: F, auth: m[1].getAuth(app), db: db };
+    }, function(e){ fbP = null; throw e; });
+    return fbP;
+  }
+  function cloudWanted(){ try { return localStorage.getItem('ribya.cloud') === '1'; } catch (e) { return false; } }
+  function cloudErr(er){ toast(er && er.code === 'permission-denied' ? 'ما عندك صلاحية الحفظ في السحابة' : 'ما انحفظ في السحابة، بيعاد لما يرجع النت'); }
+  function realCol(fb, uid){
+    var F = fb.F, ref = F.collection(fb.db, 'users/' + uid + '/data');
+    return {
+      ref: ref,
+      doc: function(id){ var r = F.doc(ref, id); return { set: function(b){ F.setDoc(r, b).catch(cloudErr); return Promise.resolve(); }, delete: function(){ F.deleteDoc(r).catch(cloudErr); return Promise.resolve(); } }; },
+      onSnapshot: function(a, b){ return F.onSnapshot(ref, a, b); }
+    };
+  }
+  function settingsBody(){ return { kind: 'settings', budget: state.budget, opening: state.opening, opening2: state.opening2, opening3: state.opening3, n1: state.n1, n2: state.n2 }; }
+  function cloudMigrate(fb, uid, col){
+    var key = 'ribya.mig.' + uid;
+    try { if (!localStorage.getItem('ribya.v1.bak') && localStorage.getItem(LS)) localStorage.setItem('ribya.v1.bak', localStorage.getItem(LS)); } catch (e) {}
+    try { if (localStorage.getItem(key)) return Promise.resolve(); } catch (e) {}
+    var F = fb.F;
+    return F.getDocsFromServer(col.ref).then(function(snap){
+      var have = {}; snap.docs.forEach(function(d){ have[d.id] = 1; });
+      var ops = state.entries.filter(function(e){ return !have[e.id]; }).map(function(e){ return [e.id, toBody(e)]; });
+      if (!have.settings && (state.entries.length || state.budget || state.opening || state.opening2 || state.opening3)) ops.push(['settings', settingsBody()]);
+      var chunks = []; while (ops.length) chunks.push(ops.splice(0, 400));
+      return chunks.reduce(function(p, ch){ return p.then(function(){ var b = F.writeBatch(fb.db); ch.forEach(function(o){ b.set(F.doc(col.ref, o[0]), o[1]); }); return b.commit(); }); }, Promise.resolve())
+        .then(function(){ var invs = {}; state.entries.forEach(function(e){ if (e.pic && e.inv) invs[e.inv] = 1; }); return Promise.all(Object.keys(invs).map(function(k){ return picGet(k).then(function(bl){ return bl ? picUp(k, bl) : null; }).catch(function(){}); })); })
+        .then(function(){ try { localStorage.setItem(key, '1'); } catch (e) {} });
+    });
+  }
+  function cloudStart(){
+    if (!cloudWanted()) return startLocal();
+    lsLoad(); state.cloud = true; state.mode = 'db'; state.loaded = true; state.err = '';
+    var ready, rejectReady; var P = new Promise(function(res, rej){ ready = res; rejectReady = rej; }); P.catch(function(){});
+    state.col = { doc: function(id){ return { set: function(b){ return P.then(function(c){ return c.doc(id).set(b); }); }, delete: function(){ return P.then(function(c){ return c.doc(id).delete(); }); } }; }, onSnapshot: function(a, b){ P.then(function(c){ cloudUnsub = c.onSnapshot(a, b); }); } };
+    render();
+    fbLoad().then(function(fb){
+      var first = true;
+      fb.A.onAuthStateChanged(fb.auth, function(user){
+        if (!user) { if (first) { first = false; cloudDrop('انتهت جلسة الدخول. سجّل دخول من المزيد عشان ترجع المزامنة.'); } return; }
+        if (cloudCtx && cloudCtx.uid === user.uid) return;
+        first = false; var col = realCol(fb, user.uid); cloudCtx = { fb: fb, uid: user.uid, user: user };
+        cloudMigrate(fb, user.uid, col).then(function(){ ready(col); watchCol(0); render(); }, function(){ cloudDrop('ما قدرت أتصل بالسحابة. بياناتك محفوظة على هذا الجهاز، وتنرفع لما يرجع النت.'); });
+      });
+    }, function(){ rejectReady(); cloudCtx = null; state.cloud = false; startLocal('ما قدرت أحمّل المزامنة. بياناتك محفوظة على هذا الجهاز.'); });
+  }
+  function cloudDrop(msg){ if (cloudUnsub) { try { cloudUnsub(); } catch (e) {} cloudUnsub = null; } cloudCtx = null; state.cloud = false; startLocal(msg || ''); }
+  function cloudSignIn(){
+    toast('جاري فتح تسجيل الدخول…');
+    try { localStorage.setItem('ribya.cloud', '1'); } catch (e) {}
+    fbLoad().then(function(fb){
+      var p = new fb.A.GoogleAuthProvider();
+      return fb.A.signInWithPopup(fb.auth, p).catch(function(er){ if (er && (er.code === 'auth/popup-blocked' || er.code === 'auth/operation-not-supported-in-this-environment')) return fb.A.signInWithRedirect(fb.auth, p); throw er; });
+    }).then(function(){ cloudStart(); toast('تم الدخول. بياناتك تنحفظ بالسحابة'); }, function(er){
+      try { localStorage.removeItem('ribya.cloud'); } catch (e) {}
+      var c = er && er.code;
+      toast(c === 'auth/unauthorized-domain' ? 'الدومين مو مضاف في Firebase (Authorized domains)' : c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'انلغى تسجيل الدخول' : 'ما تم تسجيل الدخول، جرب مرة ثانية');
+    });
+  }
+  function cloudSignOut(){
+    if (!window.confirm('تسجيل الخروج؟ بياناتك تبقى في السحابة وتنزل لك لما ترجع تسجّل، وتبقى نسخة على هذا الجهاز.')) return;
+    var fb = cloudCtx && cloudCtx.fb; try { localStorage.removeItem('ribya.cloud'); } catch (e) {}
+    cloudDrop(''); if (fb) fb.A.signOut(fb.auth).catch(function(){}); toast('تم تسجيل الخروج');
+  }
+  function picRef(k){ var c = cloudCtx; return c ? c.fb.F.doc(c.fb.db, 'users/' + c.uid + '/pics', String(k)) : null; }
+  function picUp(k, blob){
+    var r = picRef(k); if (!r) return Promise.resolve();
+    return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(fr.result); }; fr.onerror = function(){ rej(fr.error); }; fr.readAsDataURL(blob); }).then(function(d){
+      if (d.length > 900000) return null; return cloudCtx.fb.F.setDoc(r, { d: d, t: Date.now() });
+    }).catch(function(){});
+  }
+  function picDown(k){
+    var r = picRef(k); if (!r) return Promise.resolve(null);
+    return cloudCtx.fb.F.getDoc(r).then(function(s){ var v = s.exists() ? s.data() : null; if (!v || !v.d) return null; return fetch(v.d).then(function(x){ return x.blob(); }).then(function(b){ picPut(k, b, true).catch(function(){}); return b; }); }).catch(function(){ return null; });
   }
 
   /* ---------- calculations ---------- */
@@ -1351,12 +1438,13 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       + '<button class="row-btn" data-act="budget">' + tile({ c: '--c-bills', i: 'target' }) + '<span class="meta"><b>الميزانية الشهرية</b><span class="val">' + (state.budget ? fmt(state.budget) + ' د.ب' : 'ما حددتها للحين') + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="opening">' + tile({ c: '--c-fuel', i: 'bank' }) + '<span class="meta"><b>الحسابات والافتتاح</b><span class="val">' + esc(state.n1) + ' ' + fmt(state.opening) + '</span><span class="val">' + esc(state.n2) + ' ' + fmt(state.opening2) + '</span></span><span class="chev">' + ico('left') + '</span></button>'
       + '<button class="row-btn" data-act="scan">' + tile({ c: '--c-shop', i: 'camera' }) + '<span class="meta"><b>مسح بالكاميرا</b><span class="val">صوّر فاتورة أو رصيد بنك</span></span></button>'
+      + (window.claude && window.claude.use ? '' : '<button class="row-btn" data-act="cloud">' + tile({ c: '--c-health', i: 'bank' }) + '<span class="meta"><b>' + (cloudCtx ? 'محفوظ بالسحابة' : 'حفظ بياناتك بالسحابة') + '</b><span class="val" style="white-space:normal">' + (cloudCtx ? esc(cloudCtx.user.email || 'حساب Google') + ' · اضغط للخروج' : 'سجّل دخول بـGoogle عشان ما تضيع بياناتك وصور الفواتير') + '</span></span><span class="chev">' + ico('left') + '</span></button>')
       + '<button class="row-btn" data-act="export">' + tile({ c: '--c-fun', i: 'download' }) + '<span class="meta"><b>تصدير السجل</b><span class="val">ملف جدول يفتح في إكسل</span></span><span class="chev">' + ico('left') + '</span></button></div>'
       + '<div class="sec"><button class="row-btn" data-act="ptip" role="switch" aria-checked="' + prefs.tip + '">' + tile({ c: '--c-health', i: 'bulb' }) + '<span class="meta"><b>نصيحة اليوم</b><span class="val" style="white-space:normal">نصيحة مالية قصيرة كل يوم في الصفحة الرئيسية.</span></span><span class="sw" aria-hidden="true"></span></button>'
       + '<button class="row-btn" data-act="psys" role="switch" aria-checked="' + prefs.sys + '">' + tile({ c: '--c-fuel', i: 'bell' }) + '<span class="meta"><b>تنبيهات الجهاز</b><span class="val" style="white-space:normal">' + (lockInfo.frame ? 'متوفرة في النسخة المثبتة من التطبيق فقط.' : (!sysSupported() ? 'جهازك أو المتصفح ما يدعمها.' : (prefs.sys ? 'مفعّلة. قد توصلك نصيحة اليوم وتذكير الناس اللي عليهم لك، بحسب ما يسمح أندرويد.' : 'تذكير بالناس اللي عليهم لك ونصيحة اليوم. توصل بحسب ما يسمح أندرويد.'))) + '</span></span><span class="sw" aria-hidden="true"></span></button>'
       + (prefs.sys ? '<button class="row-btn" data-act="ptest">' + tile({ c: '--c-other', i: 'check' }) + '<span class="meta"><b>جرّب تنبيه الآن</b></span></button>' : '') + '</div>'
       + '<div class="sec"><button class="row-btn" data-act="lock" role="switch" aria-checked="' + !!lockCid() + '">' + tile({ c: '--c-bills', i: 'finger' }) + '<span class="meta"><b>القفل بالبصمة</b><span class="val" style="white-space:normal">' + (lockInfo.frame ? 'متوفر في النسخة المثبتة من التطبيق فقط.' : (lockInfo.ok === false ? 'جهازك أو المتصفح ما يدعم القفل.' : (lockCid() ? 'مفعّل. التطبيق يقفل لما تطلع منه أكثر من ١٥ ثانية.' : 'اقفل التطبيق ببصمتك أو قفل الجهاز.'))) + '</span></span><span class="sw" aria-hidden="true"></span></button></div>'
-      + '<div class="sec"><div class="row-btn" style="cursor:default">' + tile({ c: '--c-other', i: 'cloud' }) + '<span class="meta"><b>مكان الحفظ</b><span class="val" style="white-space:normal">' + (dbm ? 'في حسابك، وتشوفه من أي جهاز.' : 'على هذا الجهاز فقط. لو مسحت بيانات المتصفح تضيع.') + '</span></span></div></div>';
+      + '<div class="sec"><div class="row-btn" style="cursor:default">' + tile({ c: '--c-other', i: 'cloud' }) + '<span class="meta"><b>مكان الحفظ</b><span class="val" style="white-space:normal">' + (dbm ? (state.cloud ? 'في السحابة بحسابك، وتشوفه من أي جهاز.' : 'في حسابك، وتشوفه من أي جهاز.') : 'على هذا الجهاز فقط. لو مسحت بيانات المتصفح تضيع.') + '</span></span></div></div>';
   }
 
   /* ---------- tabs ---------- */
@@ -1499,6 +1587,7 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
     var a = t.dataset.act;
     if (a === 'budget') openBudget();
     else if (a === 'opening') openOpening();
+    else if (a === 'cloud') { if (cloudCtx) cloudSignOut(); else cloudSignIn(); }
     else if (a === 'export') exportCsv();
     else if (a === 'lock') toggleLock();
     else if (a === 'owedback') go(state.prevTab && state.prevTab !== 'owed' ? state.prevTab : 'home');
@@ -1596,9 +1685,9 @@ label.f{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
       try { var r = indexedDB.open('ribya-pics', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('p'); }; r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; } catch (e) { rej(e); }
     });
   }
-  function picPut(k, blob){ return picDB().then(function(db){ return new Promise(function(res, rej){ var t = db.transaction('p', 'readwrite'); t.objectStore('p').put(blob, k); t.oncomplete = function(){ res(true); }; t.onerror = function(){ rej(t.error); }; }); }); }
-  function picGet(k){ return picDB().then(function(db){ return new Promise(function(res, rej){ var q = db.transaction('p').objectStore('p').get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ rej(q.error); }; }); }); }
-  function picDel(k){ picDB().then(function(db){ db.transaction('p', 'readwrite').objectStore('p').delete(k); }).catch(function(){}); }
+  function picPut(k, blob, local){ return picDB().then(function(db){ return new Promise(function(res, rej){ var t = db.transaction('p', 'readwrite'); t.objectStore('p').put(blob, k); t.oncomplete = function(){ res(true); }; t.onerror = function(){ rej(t.error); }; }); }).then(function(r){ if (!local) picUp(k, blob); return r; }); }
+  function picGet(k){ return picDB().then(function(db){ return new Promise(function(res, rej){ var q = db.transaction('p').objectStore('p').get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ rej(q.error); }; }); }).then(function(b){ return b || !cloudCtx ? b : picDown(k); }); }
+  function picDel(k){ var rr = picRef(k); if (rr) cloudCtx.fb.F.deleteDoc(rr).catch(function(){}); picDB().then(function(db){ db.transaction('p', 'readwrite').objectStore('p').delete(k); }).catch(function(){}); }
   function showPic(inv){
     picGet(inv).then(function(b){
       if (!b) { toast('ما لقيت صورة الإيصال على هذا الجهاز'); return; }
